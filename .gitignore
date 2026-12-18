@@ -1,0 +1,25 @@
+# Java / Maven
+target/
+*.class
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# IntelliJ / VS Code
+.idea/
+*.iml
+.vscode/
+
+# Node / React
+node_modules/
+dist/
+
+# Secrets — NEVER commit these
+.env
+application-local.yml
+application-local.yaml
+
+# Logs and OS files
+logs/
+*.log
+Thumbs.db
+.DS_Store

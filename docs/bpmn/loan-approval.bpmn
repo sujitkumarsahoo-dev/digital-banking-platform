@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_LoanApproval" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.54.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="loan-approval" name="Loan Approval" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_LoanSubmitted" name="Loan Submitted">
+      <bpmn:outgoing>Flow_ToRecheck</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_RecheckEligibility" name="Recheck Eligibility" camunda:delegateExpression="${recheckEligibilityDelegate}">
+      <bpmn:incoming>Flow_ToRecheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEligibleGateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_Eligible" name="Eligible?">
+      <bpmn:incoming>Flow_ToEligibleGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_EligibleYes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_EligibleNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_LoanMaker" name="Loan Maker" camunda:candidateGroups="LOAN_MAKER">
+      <bpmn:incoming>Flow_EligibleYes</bpmn:incoming>
+      <bpmn:incoming>Flow_CheckerSendBack</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToMakerDecision</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_MakerDecision" name="Maker Decision">
+      <bpmn:incoming>Flow_ToMakerDecision</bpmn:incoming>
+      <bpmn:outgoing>Flow_MakerApprove</bpmn:outgoing>
+      <bpmn:outgoing>Flow_MakerReject</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_LoanChecker" name="Loan Checker" camunda:candidateGroups="LOAN_CHECKER">
+      <bpmn:incoming>Flow_MakerApprove</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToCheckerDecision</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_CheckerDecision" name="Checker Decision">
+      <bpmn:incoming>Flow_ToCheckerDecision</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckerApprove</bpmn:outgoing>
+      <bpmn:outgoing>Flow_CheckerReject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_CheckerSendBack</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_DisburseLoan" name="Disburse Loan" camunda:delegateExpression="${disburseLoanDelegate}">
+      <bpmn:incoming>Flow_CheckerApprove</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToDisbursed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_Disbursed" name="Disbursed">
+      <bpmn:incoming>Flow_ToDisbursed</bpmn:incoming>
+      <bpmn:messageEventDefinition id="MessageDef_Disbursed" camunda:delegateExpression="${sendDisbursedEmailDelegate}" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EndEvent_Rejected" name="Rejected">
+      <bpmn:incoming>Flow_EligibleNo</bpmn:incoming>
+      <bpmn:incoming>Flow_MakerReject</bpmn:incoming>
+      <bpmn:incoming>Flow_CheckerReject</bpmn:incoming>
+      <bpmn:messageEventDefinition id="MessageDef_Rejected" camunda:delegateExpression="${sendRejectedEmailDelegate}" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_ToRecheck" sourceRef="StartEvent_LoanSubmitted" targetRef="Task_RecheckEligibility" />
+    <bpmn:sequenceFlow id="Flow_ToEligibleGateway" sourceRef="Task_RecheckEligibility" targetRef="Gateway_Eligible" />
+    <bpmn:sequenceFlow id="Flow_EligibleYes" name="Yes" sourceRef="Gateway_Eligible" targetRef="Task_LoanMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${eligible == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_EligibleNo" name="No" sourceRef="Gateway_Eligible" targetRef="EndEvent_Rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${eligible == false}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ToMakerDecision" sourceRef="Task_LoanMaker" targetRef="Gateway_MakerDecision" />
+    <bpmn:sequenceFlow id="Flow_MakerApprove" name="Send to Checker" sourceRef="Gateway_MakerDecision" targetRef="Task_LoanChecker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${makerDecision == 'APPROVE'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_MakerReject" name="Reject" sourceRef="Gateway_MakerDecision" targetRef="EndEvent_Rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${makerDecision == 'REJECT'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ToCheckerDecision" sourceRef="Task_LoanChecker" targetRef="Gateway_CheckerDecision" />
+    <bpmn:sequenceFlow id="Flow_CheckerApprove" name="Approve" sourceRef="Gateway_CheckerDecision" targetRef="Task_DisburseLoan">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${checkerDecision == 'APPROVE'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_CheckerReject" name="Reject" sourceRef="Gateway_CheckerDecision" targetRef="EndEvent_Rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${checkerDecision == 'REJECT'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_CheckerSendBack" name="Send back to Maker" sourceRef="Gateway_CheckerDecision" targetRef="Task_LoanMaker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${checkerDecision == 'SEND_BACK'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ToDisbursed" sourceRef="Task_DisburseLoan" targetRef="EndEvent_Disbursed" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_LoanApproval">
+    <bpmndi:BPMNPlane id="BPMNPlane_LoanApproval" bpmnElement="loan-approval">
+      <bpmndi:BPMNShape id="Shape_Start" bpmnElement="StartEvent_LoanSubmitted">
+        <dc:Bounds x="152" y="202" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="130" y="245" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Recheck" bpmnElement="Task_RecheckEligibility">
+        <dc:Bounds x="240" y="180" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GwEligible" bpmnElement="Gateway_Eligible" isMarkerVisible="true">
+        <dc:Bounds x="395" y="195" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="398" y="172" width="44" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Maker" bpmnElement="Task_LoanMaker">
+        <dc:Bounds x="500" y="180" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GwMaker" bpmnElement="Gateway_MakerDecision" isMarkerVisible="true">
+        <dc:Bounds x="655" y="195" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="642" y="165" width="76" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Checker" bpmnElement="Task_LoanChecker">
+        <dc:Bounds x="760" y="180" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GwChecker" bpmnElement="Gateway_CheckerDecision" isMarkerVisible="true">
+        <dc:Bounds x="915" y="195" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="937" y="176" width="86" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Disburse" bpmnElement="Task_DisburseLoan">
+        <dc:Bounds x="1020" y="180" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndDisbursed" bpmnElement="EndEvent_Disbursed">
+        <dc:Bounds x="1182" y="202" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1175" y="245" width="50" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndRejected" bpmnElement="EndEvent_Rejected">
+        <dc:Bounds x="662" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="657" y="425" width="46" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_ToRecheck" bpmnElement="Flow_ToRecheck">
+        <di:waypoint x="188" y="220" />
+        <di:waypoint x="240" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_ToEligibleGateway" bpmnElement="Flow_ToEligibleGateway">
+        <di:waypoint x="340" y="220" />
+        <di:waypoint x="395" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_EligibleYes" bpmnElement="Flow_EligibleYes">
+        <di:waypoint x="445" y="220" />
+        <di:waypoint x="500" y="220" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="462" y="202" width="20" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_EligibleNo" bpmnElement="Flow_EligibleNo">
+        <di:waypoint x="420" y="245" />
+        <di:waypoint x="420" y="400" />
+        <di:waypoint x="662" y="400" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="428" y="300" width="16" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_ToMakerDecision" bpmnElement="Flow_ToMakerDecision">
+        <di:waypoint x="600" y="220" />
+        <di:waypoint x="655" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_MakerApprove" bpmnElement="Flow_MakerApprove">
+        <di:waypoint x="705" y="220" />
+        <di:waypoint x="760" y="220" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="690" y="228" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_MakerReject" bpmnElement="Flow_MakerReject">
+        <di:waypoint x="680" y="245" />
+        <di:waypoint x="680" y="382" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="688" y="300" width="34" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_ToCheckerDecision" bpmnElement="Flow_ToCheckerDecision">
+        <di:waypoint x="860" y="220" />
+        <di:waypoint x="915" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_CheckerApprove" bpmnElement="Flow_CheckerApprove">
+        <di:waypoint x="965" y="220" />
+        <di:waypoint x="1020" y="220" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="972" y="228" width="42" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_CheckerReject" bpmnElement="Flow_CheckerReject">
+        <di:waypoint x="940" y="245" />
+        <di:waypoint x="940" y="400" />
+        <di:waypoint x="698" y="400" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="948" y="300" width="34" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_CheckerSendBack" bpmnElement="Flow_CheckerSendBack">
+        <di:waypoint x="940" y="195" />
+        <di:waypoint x="940" y="120" />
+        <di:waypoint x="550" y="120" />
+        <di:waypoint x="550" y="180" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="696" y="102" width="98" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_ToDisbursed" bpmnElement="Flow_ToDisbursed">
+        <di:waypoint x="1120" y="220" />
+        <di:waypoint x="1182" y="220" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
