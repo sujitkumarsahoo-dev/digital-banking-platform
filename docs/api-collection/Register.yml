@@ -4,8 +4,19 @@ info:
   seq: 1
 
 http:
-  method: GET
-  url: ""
+  method: POST
+  url: http://localhost:8081/api/v1/auth/register
+  body:
+    type: json
+    data: |-
+      {
+        "firstName": "Amit",
+        "middleName": "Kumar",
+        "lastName": "Patel",
+        "email": "amit.patel@example.com",
+        "mobile": "9988776655",
+        "password": "Test@1234"
+      }
   auth: inherit
 
 settings:

@@ -9,6 +9,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.digitalbank.auth.dto.LoginRequest;
+import com.digitalbank.auth.dto.LoginResponse;
+import com.digitalbank.auth.entity.UserStatus;
+import com.digitalbank.auth.exception.InvalidCredentialsException;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -16,6 +21,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TokenService tokenService;
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
@@ -37,6 +43,28 @@ public class UserService {
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
         return RegisterResponse.from(userRepository.save(user));
+    }
+
+    @Transactional(readOnly = true)
+    public LoginResponse login(LoginRequest request) {
+        String identifier = request.identifier().trim();
+        Optional<User> found = identifier.contains("@")
+                ? userRepository.findByEmail(identifier.toLowerCase())
+                : userRepository.findByMobile(identifier);
+
+        User user = found
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
+                .orElseThrow(InvalidCredentialsException::new);
+
+        return new LoginResponse(tokenService.createAccessToken(user), "Bearer", tokenService.accessTokenSeconds());
+    }
+
+    @Transactional(readOnly = true)
+    public RegisterResponse getProfile(Long userId) {
+        return userRepository.findById(userId)
+                .map(RegisterResponse::from)
+                .orElseThrow(InvalidCredentialsException::new);
     }
 
     private boolean isBlank(String value) {
