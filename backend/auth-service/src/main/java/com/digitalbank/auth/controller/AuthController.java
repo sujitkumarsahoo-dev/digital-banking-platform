@@ -1,0 +1,23 @@
+package com.digitalbank.auth.controller;
+
+import com.digitalbank.auth.dto.RegisterRequest;
+import com.digitalbank.auth.dto.RegisterResponse;
+import com.digitalbank.auth.service.UserService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final UserService userService;
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RegisterResponse register(@Valid @RequestBody RegisterRequest request) {
+        return userService.register(request);
+    }
+}
