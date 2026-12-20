@@ -11,7 +11,11 @@ import com.digitalbank.auth.dto.LoginRequest;
 import com.digitalbank.auth.dto.LoginResponse;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import java.time.Duration;
+import com.digitalbank.auth.service.LoginResult;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -27,8 +31,20 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return userService.login(request);
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        LoginResult result = userService.login(request);
+
+        ResponseCookie cookie = ResponseCookie.from("refresh_token", result.refreshToken())
+                .httpOnly(true)          // JavaScript can't read it
+                .secure(false)           // true in production (HTTPS only); false for localhost
+                .sameSite("Strict")      // not sent by other websites
+                .path("/api/v1/auth")    // only sent to auth endpoints
+                .maxAge(Duration.ofDays(1))
+                .build();
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(result.response());
     }
 
     @GetMapping("/me")

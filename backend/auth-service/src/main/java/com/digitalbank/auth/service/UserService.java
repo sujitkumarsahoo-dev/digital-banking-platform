@@ -22,6 +22,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
@@ -45,8 +46,8 @@ public class UserService {
         return RegisterResponse.from(userRepository.save(user));
     }
 
-    @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest request) {
+    @Transactional
+    public LoginResult login(LoginRequest request) {
         String identifier = request.identifier().trim();
         Optional<User> found = identifier.contains("@")
                 ? userRepository.findByEmail(identifier.toLowerCase())
@@ -57,7 +58,11 @@ public class UserService {
                 .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
                 .orElseThrow(InvalidCredentialsException::new);
 
-        return new LoginResponse(tokenService.createAccessToken(user), "Bearer", tokenService.accessTokenSeconds());
+        LoginResponse response = new LoginResponse(
+                tokenService.createAccessToken(user), "Bearer", tokenService.accessTokenSeconds());
+        String refreshToken = refreshTokenService.create(user);
+
+        return new LoginResult(response, refreshToken);
     }
 
     @Transactional(readOnly = true)
