@@ -14,6 +14,8 @@ import com.digitalbank.auth.dto.LoginResponse;
 import com.digitalbank.auth.entity.UserStatus;
 import com.digitalbank.auth.exception.InvalidCredentialsException;
 import java.util.Optional;
+import com.digitalbank.auth.entity.RefreshToken;
+import com.digitalbank.auth.exception.InvalidRefreshTokenException;
 
 @Service
 @RequiredArgsConstructor
@@ -70,6 +72,20 @@ public class UserService {
         return userRepository.findById(userId)
                 .map(RegisterResponse::from)
                 .orElseThrow(InvalidCredentialsException::new);
+    }
+
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    public LoginResult refresh(String rawRefreshToken) {
+        RefreshToken current = refreshTokenService.validateAndRevoke(rawRefreshToken);
+        User user = current.getUser();
+
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new InvalidRefreshTokenException();
+        }
+
+        LoginResponse response = new LoginResponse(
+                tokenService.createAccessToken(user), "Bearer", tokenService.accessTokenSeconds());
+        return new LoginResult(response, refreshTokenService.create(user));
     }
 
     private boolean isBlank(String value) {

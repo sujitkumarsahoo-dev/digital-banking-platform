@@ -16,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import java.time.Duration;
 import com.digitalbank.auth.service.LoginResult;
+import com.digitalbank.auth.exception.InvalidRefreshTokenException;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -32,23 +33,34 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        LoginResult result = userService.login(request);
-
-        ResponseCookie cookie = ResponseCookie.from("refresh_token", result.refreshToken())
-                .httpOnly(true)          // JavaScript can't read it
-                .secure(false)           // true in production (HTTPS only); false for localhost
-                .sameSite("Strict")      // not sent by other websites
-                .path("/api/v1/auth")    // only sent to auth endpoints
-                .maxAge(Duration.ofDays(1))
-                .build();
-
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(result.response());
+        return withRefreshCookie(userService.login(request));
     }
 
     @GetMapping("/me")
     public RegisterResponse me(@AuthenticationPrincipal Jwt jwt) {
         return userService.getProfile(Long.valueOf(jwt.getSubject()));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponse> refresh(
+            @CookieValue(name = "refresh_token", required = false) String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new InvalidRefreshTokenException();
+        }
+        return withRefreshCookie(userService.refresh(refreshToken));
+    }
+
+
+    private ResponseEntity<LoginResponse> withRefreshCookie(LoginResult result) {
+        ResponseCookie cookie = ResponseCookie.from("refresh_token", result.refreshToken())
+                .httpOnly(true)
+                .secure(false)           // true in production (HTTPS)
+                .sameSite("Strict")
+                .path("/api/v1/auth")
+                .maxAge(Duration.ofDays(1))
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(result.response());
     }
 }

@@ -2,6 +2,7 @@ package com.digitalbank.auth.service;
 
 import com.digitalbank.auth.entity.RefreshToken;
 import com.digitalbank.auth.entity.User;
+import com.digitalbank.auth.exception.InvalidRefreshTokenException;
 import com.digitalbank.auth.repository.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +40,23 @@ public class RefreshTokenService {
         refreshTokenRepository.save(token);
 
         return rawToken;
+    }
+
+    /** Checks the token, revokes it, and returns it. Reusing a revoked token revokes every token the user has. */
+    public RefreshToken validateAndRevoke(String rawToken) {
+        RefreshToken token = refreshTokenRepository.findByTokenHash(hash(rawToken))
+                .orElseThrow(InvalidRefreshTokenException::new);
+
+        if (token.isRevoked()) {
+            refreshTokenRepository.revokeAllForUser(token.getUser().getId());
+            throw new InvalidRefreshTokenException();
+        }
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new InvalidRefreshTokenException();
+        }
+
+        token.setRevoked(true);   // saved automatically when the transaction ends
+        return token;
     }
 
     static String hash(String rawToken) {
