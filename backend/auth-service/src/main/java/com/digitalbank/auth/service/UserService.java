@@ -88,6 +88,11 @@ public class UserService {
         return new LoginResult(response, refreshTokenService.create(user));
     }
 
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        refreshTokenService.revoke(rawRefreshToken);
+    }
+
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

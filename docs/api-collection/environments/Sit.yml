@@ -1,4 +1,1 @@
 name: Sit
-variables:
-  - secret: true
-    name: accessToken

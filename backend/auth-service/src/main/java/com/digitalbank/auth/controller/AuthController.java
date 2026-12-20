@@ -1,27 +1,30 @@
 package com.digitalbank.auth.controller;
 
+import com.digitalbank.auth.dto.LoginRequest;
+import com.digitalbank.auth.dto.LoginResponse;
 import com.digitalbank.auth.dto.RegisterRequest;
 import com.digitalbank.auth.dto.RegisterResponse;
+import com.digitalbank.auth.exception.InvalidRefreshTokenException;
+import com.digitalbank.auth.service.LoginResult;
 import com.digitalbank.auth.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
-import com.digitalbank.auth.dto.LoginRequest;
-import com.digitalbank.auth.dto.LoginResponse;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.http.ResponseCookie;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
 import java.time.Duration;
-import com.digitalbank.auth.service.LoginResult;
-import com.digitalbank.auth.exception.InvalidRefreshTokenException;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class AuthController {
+
+    private static final String REFRESH_COOKIE = "refresh_token";
 
     private final UserService userService;
 
@@ -43,24 +46,41 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<LoginResponse> refresh(
-            @CookieValue(name = "refresh_token", required = false) String refreshToken) {
+            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new InvalidRefreshTokenException();
         }
         return withRefreshCookie(userService.refresh(refreshToken));
     }
 
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            userService.logout(refreshToken);
+        }
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, buildCookie("", Duration.ZERO).toString())
+                .build();
+    }
+
+    // ---------- private helpers ----------
 
     private ResponseEntity<LoginResponse> withRefreshCookie(LoginResult result) {
-        ResponseCookie cookie = ResponseCookie.from("refresh_token", result.refreshToken())
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE,
+                        buildCookie(result.refreshToken(), Duration.ofDays(1)).toString())
+                .body(result.response());
+    }
+
+    /** One place for cookie settings, so setting and clearing always use the same path. */
+    private ResponseCookie buildCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(REFRESH_COOKIE, value)
                 .httpOnly(true)
                 .secure(false)           // true in production (HTTPS)
                 .sameSite("Strict")
                 .path("/api/v1/auth")
-                .maxAge(Duration.ofDays(1))
+                .maxAge(maxAge)          // ZERO = browser deletes the cookie
                 .build();
-        return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(result.response());
     }
 }

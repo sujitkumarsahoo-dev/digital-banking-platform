@@ -59,6 +59,12 @@ public class RefreshTokenService {
         return token;
     }
 
+    /** Revokes the token if it exists. Unknown tokens are ignored, so logout always succeeds. */
+    public void revoke(String rawToken) {
+        refreshTokenRepository.findByTokenHash(hash(rawToken))
+                .ifPresent(token -> token.setRevoked(true));
+    }
+
     static String hash(String rawToken) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
