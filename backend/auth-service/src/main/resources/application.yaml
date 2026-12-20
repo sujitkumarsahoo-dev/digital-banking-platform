@@ -14,3 +14,6 @@ app:
     secret: ${JWT_SECRET}
     access-token-minutes: 15
     refresh-token-days: 1
+  security:
+    max-failed-logins: 5
+    lock-hours: 24
