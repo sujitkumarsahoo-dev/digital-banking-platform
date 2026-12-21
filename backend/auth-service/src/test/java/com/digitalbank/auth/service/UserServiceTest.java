@@ -8,6 +8,9 @@ import com.digitalbank.auth.exception.AccountLockedException;
 import com.digitalbank.auth.exception.DuplicateResourceException;
 import com.digitalbank.auth.exception.InvalidCredentialsException;
 import com.digitalbank.auth.repository.UserRepository;
+import com.digitalbank.auth.dto.OtpLoginRequest;
+import com.digitalbank.auth.entity.OtpPurpose;
+import com.digitalbank.auth.exception.InvalidOtpException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,10 +34,12 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
+    public static final String MAIL = "amit.patel@example.com";
     @Mock UserRepository userRepository;
     @Mock PasswordEncoder passwordEncoder;
     @Mock TokenService tokenService;
     @Mock RefreshTokenService refreshTokenService;
+    @Mock OtpService otpService;
 
     @InjectMocks UserService userService;
 
@@ -48,7 +53,7 @@ class UserServiceTest {
 
         user = new User();
         user.setId(1L);
-        user.setEmail("amit.patel@example.com");
+        user.setEmail(MAIL);
         user.setPasswordHash("hashed");
         user.setStatus(UserStatus.ACTIVE);
     }
@@ -56,7 +61,7 @@ class UserServiceTest {
     @Test
     void login_withCorrectPassword_returnsTokensAndResetsCounter() {
         user.setFailedLoginAttempts(3);
-        when(userRepository.findByEmail("amit.patel@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail(MAIL)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Test@1234", "hashed")).thenReturn(true);
         when(tokenService.createAccessToken(user)).thenReturn("access-token");
         when(refreshTokenService.create(user)).thenReturn("refresh-token");
@@ -80,10 +85,10 @@ class UserServiceTest {
 
     @Test
     void login_withWrongPassword_addsOneToCounter() {
-        when(userRepository.findByEmail("amit.patel@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail(MAIL)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Wrong@123", "hashed")).thenReturn(false);
 
-        assertThatThrownBy(() -> userService.login(new LoginRequest("amit.patel@example.com", "Wrong@123")))
+        assertThatThrownBy(() -> userService.login(new LoginRequest(MAIL, "Wrong@123")))
                 .isInstanceOf(InvalidCredentialsException.class);
 
         assertThat(user.getFailedLoginAttempts()).isEqualTo(1);
@@ -94,10 +99,10 @@ class UserServiceTest {
     @Test
     void login_fifthWrongPassword_locksAccountFor24Hours() {
         user.setFailedLoginAttempts(4);
-        when(userRepository.findByEmail("amit.patel@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail(MAIL)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Wrong@123", "hashed")).thenReturn(false);
 
-        assertThatThrownBy(() -> userService.login(new LoginRequest("amit.patel@example.com", "Wrong@123")))
+        assertThatThrownBy(() -> userService.login(new LoginRequest(MAIL, "Wrong@123")))
                 .isInstanceOf(AccountLockedException.class);
 
         assertThat(user.getLockedUntil()).isAfter(LocalDateTime.now().plusHours(23));
@@ -107,9 +112,9 @@ class UserServiceTest {
     @Test
     void login_whileLocked_isRefusedEvenWithCorrectPassword() {
         user.setLockedUntil(LocalDateTime.now().plusHours(1));
-        when(userRepository.findByEmail("amit.patel@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail(MAIL)).thenReturn(Optional.of(user));
 
-        assertThatThrownBy(() -> userService.login(new LoginRequest("amit.patel@example.com", "Test@1234")))
+        assertThatThrownBy(() -> userService.login(new LoginRequest(MAIL, "Test@1234")))
                 .isInstanceOf(AccountLockedException.class);
 
         // The password must not even be checked while locked
@@ -120,12 +125,42 @@ class UserServiceTest {
     void register_withExistingMobile_throwsAndSavesNothing() {
         when(userRepository.existsByMobile("9988776655")).thenReturn(true);
         RegisterRequest request = new RegisterRequest(
-                "Amit", "Kumar", "Patel", "amit.patel@example.com", "9988776655", "Test@1234");
+                "Amit", "Kumar", "Patel", MAIL, "9988776655", "Test@1234");
 
         assertThatThrownBy(() -> userService.register(request))
                 .isInstanceOf(DuplicateResourceException.class)
                 .hasMessage("An account already exists. Please sign in.");
 
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void loginWithOtp_withValidCode_returnsTokens() {
+        when(userRepository.findByEmail(MAIL)).thenReturn(Optional.of(user));
+        when(tokenService.createAccessToken(user)).thenReturn("access-token");
+        when(refreshTokenService.create(user)).thenReturn("refresh-token");
+
+        LoginResult result = userService.loginWithOtp(new OtpLoginRequest(MAIL, "123456"));
+
+        verify(otpService).verify(MAIL, OtpPurpose.LOGIN, "123456");
+        assertThat(result.response().accessToken()).isEqualTo("access-token");
+    }
+
+    @Test
+    void loginWithOtp_whenLocked_isRefusedAndCodeIsNotUsed() {
+        user.setLockedUntil(LocalDateTime.now().plusHours(1));
+        when(userRepository.findByEmail(MAIL)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> userService.loginWithOtp(new OtpLoginRequest(MAIL, "123456")))
+                .isInstanceOf(AccountLockedException.class);
+        verify(otpService, never()).verify(anyString(), any(), anyString());
+    }
+
+    @Test
+    void loginWithOtp_unknownUser_givesSameErrorAsWrongCode() {
+        when(userRepository.findByMobile("9999999999")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.loginWithOtp(new OtpLoginRequest("9999999999", "123456")))
+                .isInstanceOf(InvalidOtpException.class);
     }
 }

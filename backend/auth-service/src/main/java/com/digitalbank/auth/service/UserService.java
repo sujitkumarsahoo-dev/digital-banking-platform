@@ -2,14 +2,17 @@ package com.digitalbank.auth.service;
 
 import com.digitalbank.auth.dto.LoginRequest;
 import com.digitalbank.auth.dto.LoginResponse;
+import com.digitalbank.auth.dto.OtpLoginRequest;
 import com.digitalbank.auth.dto.RegisterRequest;
 import com.digitalbank.auth.dto.RegisterResponse;
+import com.digitalbank.auth.entity.OtpPurpose;
 import com.digitalbank.auth.entity.RefreshToken;
 import com.digitalbank.auth.entity.User;
 import com.digitalbank.auth.entity.UserStatus;
 import com.digitalbank.auth.exception.AccountLockedException;
 import com.digitalbank.auth.exception.DuplicateResourceException;
 import com.digitalbank.auth.exception.InvalidCredentialsException;
+import com.digitalbank.auth.exception.InvalidOtpException;
 import com.digitalbank.auth.exception.InvalidRefreshTokenException;
 import com.digitalbank.auth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -17,9 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.digitalbank.auth.dto.SendOtpRequest;
-import com.digitalbank.auth.service.OtpDeliveryService;
-import java.util.Map;
+
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -31,7 +32,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
-    private final OtpDeliveryService otpDeliveryService;
+    private final OtpService otpService;
 
     @Value("${app.security.max-failed-logins}")
     private int maxFailedLogins;
@@ -63,32 +64,28 @@ public class UserService {
 
     @Transactional(noRollbackFor = {InvalidCredentialsException.class, AccountLockedException.class})
     public LoginResult login(LoginRequest request) {
-        String identifier = request.identifier().trim();
-        Optional<User> found = identifier.contains("@")
-                ? userRepository.findByEmail(identifier.toLowerCase())
-                : userRepository.findByMobile(identifier);
-
-        User user = found
-                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+        User user = findActiveUser(normalize(request.identifier()))
                 .orElseThrow(InvalidCredentialsException::new);
 
-        // Check the lock BEFORE the password, so a locked account can't be used to test guesses
-        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(LocalDateTime.now())) {
+        if (isLocked(user)) {
             throw new AccountLockedException();
         }
-
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             recordFailedAttempt(user);   // always throws
         }
+        return completeLogin(user);
+    }
 
-        // Successful login: clear the counter and any old lock
-        user.setFailedLoginAttempts(0);
-        user.setLockedUntil(null);
+    @Transactional(noRollbackFor = {InvalidOtpException.class, AccountLockedException.class})
+    public LoginResult loginWithOtp(OtpLoginRequest request) {
+        String identifier = normalize(request.identifier());
+        User user = findActiveUser(identifier).orElseThrow(InvalidOtpException::new);
 
-        LoginResponse response = new LoginResponse(
-                tokenService.createAccessToken(user), "Bearer", tokenService.accessTokenSeconds());
-        String refreshToken = refreshTokenService.create(user);
-        return new LoginResult(response, refreshToken);
+        if (isLocked(user)) {
+            throw new AccountLockedException();
+        }
+        otpService.verify(identifier, OtpPurpose.LOGIN, request.code());
+        return completeLogin(user);
     }
 
     @Transactional(readOnly = true)
@@ -106,10 +103,7 @@ public class UserService {
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new InvalidRefreshTokenException();
         }
-
-        LoginResponse response = new LoginResponse(
-                tokenService.createAccessToken(user), "Bearer", tokenService.accessTokenSeconds());
-        return new LoginResult(response, refreshTokenService.create(user));
+        return issueTokens(user);
     }
 
     @Transactional
@@ -118,6 +112,34 @@ public class UserService {
     }
 
     // ---------- private helpers ----------
+
+    private String normalize(String identifier) {
+        return identifier.trim().toLowerCase();   // emails are stored lowercase; digits are unaffected
+    }
+
+    private Optional<User> findActiveUser(String identifier) {
+        Optional<User> found = identifier.contains("@")
+                ? userRepository.findByEmail(identifier)
+                : userRepository.findByMobile(identifier);
+        return found.filter(u -> u.getStatus() == UserStatus.ACTIVE);
+    }
+
+    private boolean isLocked(User user) {
+        return user.getLockedUntil() != null && user.getLockedUntil().isAfter(LocalDateTime.now());
+    }
+
+    /** Successful login by any method: clear the failed-attempt counter and issue tokens. */
+    private LoginResult completeLogin(User user) {
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
+        return issueTokens(user);
+    }
+
+    private LoginResult issueTokens(User user) {
+        LoginResponse response = new LoginResponse(
+                tokenService.createAccessToken(user), "Bearer", tokenService.accessTokenSeconds());
+        return new LoginResult(response, refreshTokenService.create(user));
+    }
 
     /** Adds 1 to the counter; on the limit, locks the account. Always throws. */
     private void recordFailedAttempt(User user) {

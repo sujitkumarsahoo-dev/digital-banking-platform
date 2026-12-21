@@ -18,7 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-
+import com.digitalbank.auth.dto.OtpLoginRequest;
 import java.time.Duration;
 import java.util.Map;
 
@@ -73,6 +73,11 @@ public class AuthController {
     public Map<String, String> sendOtp(@Valid @RequestBody SendOtpRequest request) {
         otpDeliveryService.send(request);
         return Map.of("message", "If the details are valid, a code has been sent.");
+    }
+
+    @PostMapping("/login/otp")
+    public ResponseEntity<LoginResponse> loginWithOtp(@Valid @RequestBody OtpLoginRequest request) {
+        return withRefreshCookie(userService.loginWithOtp(request));
     }
 
     // ---------- private helpers ----------

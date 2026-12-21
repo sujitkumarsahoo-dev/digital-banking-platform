@@ -1,0 +1,24 @@
+info:
+  name: Login OTP Phone
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/auth/login/otp
+  body:
+    type: json
+    data: '{ "identifier": "9988776655", "code": "532302" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setEnvVar("accessToken", res.body.accessToken);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
