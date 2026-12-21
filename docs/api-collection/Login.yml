@@ -11,7 +11,7 @@ http:
     data: |-
       {
         "identifier": "9988776655",//Mail or Phone Number
-        "password": "Test@1234"
+        "password": "Test@123"
       }
   auth: inherit
 
