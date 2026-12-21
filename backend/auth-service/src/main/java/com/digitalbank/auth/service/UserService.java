@@ -2,7 +2,7 @@ package com.digitalbank.auth.service;
 
 import com.digitalbank.auth.dto.LoginRequest;
 import com.digitalbank.auth.dto.LoginResponse;
-import com.digitalbank.auth.dto.OtpLoginRequest;
+import com.digitalbank.auth.dto.OtpCodeRequest;
 import com.digitalbank.auth.dto.RegisterRequest;
 import com.digitalbank.auth.dto.RegisterResponse;
 import com.digitalbank.auth.entity.OtpPurpose;
@@ -15,11 +15,13 @@ import com.digitalbank.auth.exception.InvalidCredentialsException;
 import com.digitalbank.auth.exception.InvalidOtpException;
 import com.digitalbank.auth.exception.InvalidRefreshTokenException;
 import com.digitalbank.auth.repository.UserRepository;
+import com.digitalbank.auth.event.AccountLockedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -33,6 +35,8 @@ public class UserService {
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
     private final OtpService otpService;
+    private final ApplicationEventPublisher eventPublisher;
+
 
     @Value("${app.security.max-failed-logins}")
     private int maxFailedLogins;
@@ -77,7 +81,7 @@ public class UserService {
     }
 
     @Transactional(noRollbackFor = {InvalidOtpException.class, AccountLockedException.class})
-    public LoginResult loginWithOtp(OtpLoginRequest request) {
+    public LoginResult loginWithOtp(OtpCodeRequest request) {
         String identifier = normalize(request.identifier());
         User user = findActiveUser(identifier).orElseThrow(InvalidOtpException::new);
 
@@ -86,6 +90,17 @@ public class UserService {
         }
         otpService.verify(identifier, OtpPurpose.LOGIN, request.code());
         return completeLogin(user);
+    }
+
+    @Transactional(noRollbackFor = InvalidOtpException.class)
+    public void unlock(OtpCodeRequest request) {
+        String identifier = normalize(request.identifier());
+        User user = findActiveUser(identifier).orElseThrow(InvalidOtpException::new);
+
+        otpService.verify(identifier, OtpPurpose.UNLOCK, request.code());
+
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
     }
 
     @Transactional(readOnly = true)
@@ -147,6 +162,7 @@ public class UserService {
         if (attempts >= maxFailedLogins) {
             user.setFailedLoginAttempts(0);
             user.setLockedUntil(LocalDateTime.now().plusHours(lockHours));
+            eventPublisher.publishEvent(new AccountLockedEvent(user.getEmail(), user.getLockedUntil()));
             throw new AccountLockedException();
         }
         user.setFailedLoginAttempts(attempts);

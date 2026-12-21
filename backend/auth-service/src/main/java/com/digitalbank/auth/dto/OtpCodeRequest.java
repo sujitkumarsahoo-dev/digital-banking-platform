@@ -3,7 +3,7 @@ package com.digitalbank.auth.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
-public record OtpLoginRequest(
+public record OtpCodeRequest(
         @NotBlank
         String identifier,
 

@@ -8,7 +8,7 @@ import com.digitalbank.auth.exception.AccountLockedException;
 import com.digitalbank.auth.exception.DuplicateResourceException;
 import com.digitalbank.auth.exception.InvalidCredentialsException;
 import com.digitalbank.auth.repository.UserRepository;
-import com.digitalbank.auth.dto.OtpLoginRequest;
+import com.digitalbank.auth.dto.OtpCodeRequest;
 import com.digitalbank.auth.entity.OtpPurpose;
 import com.digitalbank.auth.exception.InvalidOtpException;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +40,7 @@ class UserServiceTest {
     @Mock TokenService tokenService;
     @Mock RefreshTokenService refreshTokenService;
     @Mock OtpService otpService;
+    @Mock ApplicationEventPublisher eventPublisher;
 
     @InjectMocks UserService userService;
 
@@ -94,6 +95,7 @@ class UserServiceTest {
         assertThat(user.getFailedLoginAttempts()).isEqualTo(1);
         assertThat(user.getLockedUntil()).isNull();
         verify(refreshTokenService, never()).create(any());
+        verify(eventPublisher, never()).publishEvent(any(AccountLockedEvent.class));
     }
 
     @Test
@@ -107,6 +109,7 @@ class UserServiceTest {
 
         assertThat(user.getLockedUntil()).isAfter(LocalDateTime.now().plusHours(23));
         assertThat(user.getFailedLoginAttempts()).isZero();
+        verify(eventPublisher).publishEvent(any(AccountLockedEvent.class));
     }
 
     @Test
@@ -140,7 +143,7 @@ class UserServiceTest {
         when(tokenService.createAccessToken(user)).thenReturn("access-token");
         when(refreshTokenService.create(user)).thenReturn("refresh-token");
 
-        LoginResult result = userService.loginWithOtp(new OtpLoginRequest(MAIL, "123456"));
+        LoginResult result = userService.loginWithOtp(new OtpCodeRequest(MAIL, "123456"));
 
         verify(otpService).verify(MAIL, OtpPurpose.LOGIN, "123456");
         assertThat(result.response().accessToken()).isEqualTo("access-token");
@@ -151,7 +154,7 @@ class UserServiceTest {
         user.setLockedUntil(LocalDateTime.now().plusHours(1));
         when(userRepository.findByEmail(MAIL)).thenReturn(Optional.of(user));
 
-        assertThatThrownBy(() -> userService.loginWithOtp(new OtpLoginRequest(MAIL, "123456")))
+        assertThatThrownBy(() -> userService.loginWithOtp(new OtpCodeRequest(MAIL, "123456")))
                 .isInstanceOf(AccountLockedException.class);
         verify(otpService, never()).verify(anyString(), any(), anyString());
     }
@@ -160,7 +163,20 @@ class UserServiceTest {
     void loginWithOtp_unknownUser_givesSameErrorAsWrongCode() {
         when(userRepository.findByMobile("9999999999")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.loginWithOtp(new OtpLoginRequest("9999999999", "123456")))
+        assertThatThrownBy(() -> userService.loginWithOtp(new OtpCodeRequest("9999999999", "123456")))
                 .isInstanceOf(InvalidOtpException.class);
+    }
+
+    @Test
+    void unlock_withValidCode_clearsLockAndCounter() {
+        user.setLockedUntil(LocalDateTime.now().plusHours(20));
+        user.setFailedLoginAttempts(2);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+
+        userService.unlock(new OtpCodeRequest(EMAIL, "123456"));
+
+        verify(otpService).verify(EMAIL, OtpPurpose.UNLOCK, "123456");
+        assertThat(user.getLockedUntil()).isNull();
+        assertThat(user.getFailedLoginAttempts()).isZero();
     }
 }

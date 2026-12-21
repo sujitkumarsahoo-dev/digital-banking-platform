@@ -20,6 +20,7 @@ public class SecurityConfig {
             "/api/v1/auth/login/otp",
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout",
+            "/api/v1/auth/unlock",
             "/api/v1/auth/otp/**"
     };
 

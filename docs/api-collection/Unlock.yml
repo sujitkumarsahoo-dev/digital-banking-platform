@@ -1,0 +1,16 @@
+info:
+  name: Unlock
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/auth/unlock
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

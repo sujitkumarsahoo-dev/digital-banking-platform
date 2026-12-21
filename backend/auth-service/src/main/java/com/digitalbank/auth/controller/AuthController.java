@@ -18,7 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import com.digitalbank.auth.dto.OtpLoginRequest;
+import com.digitalbank.auth.dto.OtpCodeRequest;
 import java.time.Duration;
 import java.util.Map;
 
@@ -76,8 +76,14 @@ public class AuthController {
     }
 
     @PostMapping("/login/otp")
-    public ResponseEntity<LoginResponse> loginWithOtp(@Valid @RequestBody OtpLoginRequest request) {
+    public ResponseEntity<LoginResponse> loginWithOtp(@Valid @RequestBody OtpCodeRequest request) {
         return withRefreshCookie(userService.loginWithOtp(request));
+    }
+
+    @PostMapping("/unlock")
+    public Map<String, String> unlock(@Valid @RequestBody OtpCodeRequest request) {
+        userService.unlock(request);
+        return Map.of("message", "Your account is unlocked. You can sign in now.");
     }
 
     // ---------- private helpers ----------
