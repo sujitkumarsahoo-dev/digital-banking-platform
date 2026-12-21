@@ -4,8 +4,10 @@ import com.digitalbank.auth.dto.LoginRequest;
 import com.digitalbank.auth.dto.LoginResponse;
 import com.digitalbank.auth.dto.RegisterRequest;
 import com.digitalbank.auth.dto.RegisterResponse;
+import com.digitalbank.auth.dto.SendOtpRequest;
 import com.digitalbank.auth.exception.InvalidRefreshTokenException;
 import com.digitalbank.auth.service.LoginResult;
+import com.digitalbank.auth.service.OtpDeliveryService;
 import com.digitalbank.auth.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -27,6 +30,7 @@ public class AuthController {
     private static final String REFRESH_COOKIE = "refresh_token";
 
     private final UserService userService;
+    private final OtpDeliveryService otpDeliveryService;
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
@@ -62,6 +66,13 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, buildCookie("", Duration.ZERO).toString())
                 .build();
+    }
+
+    @PostMapping("/otp/send")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Map<String, String> sendOtp(@Valid @RequestBody SendOtpRequest request) {
+        otpDeliveryService.send(request);
+        return Map.of("message", "If the details are valid, a code has been sent.");
     }
 
     // ---------- private helpers ----------

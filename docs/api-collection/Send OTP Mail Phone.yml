@@ -1,0 +1,21 @@
+info:
+  name: Send OTP Mail Phone
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/auth/otp/send
+  body:
+    type: json
+    data: |-
+      //{ "destination": "9988776655", "purpose": "LOGIN" }
+      //Account Exist { "destination": "9988776655", "purpose": "REGISTER" }
+      //new mobile register { "destination": "7766554433", "purpose": "REGISTER" }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
