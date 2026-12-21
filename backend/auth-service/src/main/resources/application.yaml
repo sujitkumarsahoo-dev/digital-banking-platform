@@ -17,3 +17,10 @@ app:
   security:
     max-failed-logins: 5
     lock-hours: 24
+  otp:
+    length: 6
+    expiry-minutes: 5
+    max-attempts: 3
+    resend-seconds: 60
+  mail:
+    from: no-reply@digitalbank.local

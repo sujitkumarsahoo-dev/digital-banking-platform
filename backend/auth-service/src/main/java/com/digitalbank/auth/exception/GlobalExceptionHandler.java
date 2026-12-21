@@ -47,4 +47,14 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleAccountLocked(AccountLockedException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.LOCKED, ex.getMessage());
     }
+
+    @ExceptionHandler(InvalidOtpException.class)
+    public ProblemDetail handleInvalidOtp(InvalidOtpException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(OtpRateLimitException.class)
+    public ProblemDetail handleOtpRateLimit(OtpRateLimitException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+    }
 }
