@@ -1,4 +1,9 @@
 name: Sit
 variables:
   - name: accessToken
-    value: eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJkaWdpdGFsLWJhbmtpbmctYXV0aCIsInN1YiI6IjIiLCJyb2xlIjoiQ1VTVE9NRVIiLCJleHAiOjE3OTc4NzY5NDQsImlhdCI6MTc5Nzg3NjA0NH0.7P3zfRGYxalt4l0nno-sEKIp5iiyXTTa8z3OxQzzTks
+    value: eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJkaWdpdGFsLWJhbmtpbmctYXV0aCIsInN1YiI6IjIiLCJyb2xlIjoiQ1VTVE9NRVIiLCJleHAiOjE3OTgwNTEwNTUsImlhdCI6MTc5ODA1MDE1NX0.Gieu0CsoG0tniQtxoLS-WJ4r5Qjr4CHyxmDEF8jzcLg
+    disabled: true
+  - name: Name
+    value: http://localhost:8080
+  - secret: true
+    name: accessToken
