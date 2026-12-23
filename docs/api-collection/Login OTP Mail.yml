@@ -1,0 +1,24 @@
+info:
+  name: Login OTP Mail
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: http://localhost:8081/api/v1/auth/login/otp
+  body:
+    type: json
+    data: '{ "identifier": "amit.patel@example.com", "code": "682656" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setEnvVar("accessToken", res.body.accessToken);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
