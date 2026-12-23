@@ -26,7 +26,7 @@ public class AccountLockedListener {
 
     /** Runs only after the lock is committed to the database. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onAccountLocked(AccountLockedEvent event) {
+    public void donAccountLocked(AccountLockedEvent event) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(event.email());
