@@ -1,27 +1,19 @@
 package com.digitalbank.auth.service;
 
-import com.digitalbank.auth.dto.LoginRequest;
-import com.digitalbank.auth.dto.LoginResponse;
-import com.digitalbank.auth.dto.OtpCodeRequest;
-import com.digitalbank.auth.dto.RegisterRequest;
-import com.digitalbank.auth.dto.RegisterResponse;
+import com.digitalbank.auth.dto.*;
 import com.digitalbank.auth.entity.OtpPurpose;
 import com.digitalbank.auth.entity.RefreshToken;
 import com.digitalbank.auth.entity.User;
 import com.digitalbank.auth.entity.UserStatus;
-import com.digitalbank.auth.exception.AccountLockedException;
-import com.digitalbank.auth.exception.DuplicateResourceException;
-import com.digitalbank.auth.exception.InvalidCredentialsException;
-import com.digitalbank.auth.exception.InvalidOtpException;
-import com.digitalbank.auth.exception.InvalidRefreshTokenException;
-import com.digitalbank.auth.repository.UserRepository;
 import com.digitalbank.auth.event.AccountLockedEvent;
+import com.digitalbank.auth.exception.*;
+import com.digitalbank.auth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -53,6 +45,9 @@ public class UserService {
         }
         if (userRepository.existsByEmail(email)) {
             throw new DuplicateResourceException("Email already in use. Sign in or use a different email.");
+        }
+        if (!otpService.isMobileVerifiedForRegistration(request.mobile())) {
+            throw new MobileNotVerifiedException();
         }
 
         User user = new User();
@@ -108,6 +103,15 @@ public class UserService {
         return userRepository.findById(userId)
                 .map(RegisterResponse::from)
                 .orElseThrow(InvalidCredentialsException::new);
+    }
+
+    @Transactional(noRollbackFor = InvalidOtpException.class)
+    public void verifyMobileForRegistration(OtpCodeRequest request) {
+        String mobile = request.identifier().trim();
+        if (userRepository.existsByMobile(mobile)) {
+            throw new DuplicateResourceException("An account already exists. Please sign in.");
+        }
+        otpService.verify(mobile, OtpPurpose.REGISTER, request.code());
     }
 
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)

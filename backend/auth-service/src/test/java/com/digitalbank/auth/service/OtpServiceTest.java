@@ -23,9 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class OtpServiceTest {
@@ -42,6 +40,7 @@ class OtpServiceTest {
         ReflectionTestUtils.setField(otpService, "expiryMinutes", 5L);
         ReflectionTestUtils.setField(otpService, "maxAttempts", 3);
         ReflectionTestUtils.setField(otpService, "resendSeconds", 60L);
+        ReflectionTestUtils.setField(otpService, "registerWindowMinutes", 15L);
     }
 
     private OtpCode openCode() {
@@ -93,6 +92,7 @@ class OtpServiceTest {
         otpService.verify(MOBILE, OtpPurpose.LOGIN, "123456");
 
         assertThat(otp.isUsed()).isTrue();
+        assertThat(otp.getVerifiedAt()).isNotNull();
     }
 
     @Test
@@ -144,5 +144,64 @@ class OtpServiceTest {
 
         assertThatThrownBy(() -> otpService.verify(MOBILE, OtpPurpose.LOGIN, "123456"))
                 .isInstanceOf(InvalidOtpException.class);
+    }
+
+    @Test
+    void isMobileVerified_recentlyVerifiedCode_isTrue() {
+        OtpCode otp = openCode();
+        otp.setVerifiedAt(LocalDateTime.now().minusMinutes(2));
+        when(otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(MOBILE, OtpPurpose.REGISTER))
+                .thenReturn(Optional.of(otp));
+
+        assertThat(otpService.isMobileVerifiedForRegistration(MOBILE)).isTrue();
+    }
+
+    @Test
+    void isMobileVerified_verifiedTooLongAgo_isFalse() {
+        OtpCode otp = openCode();
+        otp.setVerifiedAt(LocalDateTime.now().minusMinutes(20));
+        when(otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(MOBILE, OtpPurpose.REGISTER))
+                .thenReturn(Optional.of(otp));
+
+        assertThat(otpService.isMobileVerifiedForRegistration(MOBILE)).isFalse();
+    }
+
+    @Test
+    void issue_afterCooldownHasPassed_isAllowed() {
+        OtpCode old = openCode();
+        old.setCreatedAt(LocalDateTime.now().minusMinutes(2));
+        when(otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(MOBILE, OtpPurpose.LOGIN))
+                .thenReturn(Optional.of(old));
+        when(passwordEncoder.encode(anyString())).thenReturn("hash");
+
+        String code = otpService.issue(MOBILE, OtpChannel.SMS, OtpPurpose.LOGIN);
+
+        assertThat(code).matches("\\d{6}");
+        verify(otpCodeRepository).save(any(OtpCode.class));
+    }
+
+    @Test
+    void verify_whenNoCodeWasEverSent_isRefused() {
+        when(otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(MOBILE, OtpPurpose.LOGIN))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> otpService.verify(MOBILE, OtpPurpose.LOGIN, "123456"))
+                .isInstanceOf(InvalidOtpException.class);
+    }
+
+    @Test
+    void isMobileVerified_codeNeverVerified_isFalse() {
+        when(otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(MOBILE, OtpPurpose.REGISTER))
+                .thenReturn(Optional.of(openCode()));   // verifiedAt is null
+
+        assertThat(otpService.isMobileVerifiedForRegistration(MOBILE)).isFalse();
+    }
+
+    @Test
+    void isMobileVerified_noCodeAtAll_isFalse() {
+        when(otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(MOBILE, OtpPurpose.REGISTER))
+                .thenReturn(Optional.empty());
+
+        assertThat(otpService.isMobileVerifiedForRegistration(MOBILE)).isFalse();
     }
 }

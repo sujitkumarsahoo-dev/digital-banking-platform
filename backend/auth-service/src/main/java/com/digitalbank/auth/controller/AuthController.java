@@ -37,6 +37,12 @@ public class AuthController {
         return userService.register(request);
     }
 
+    @PostMapping("/register/verify-mobile")
+    public Map<String, String> verifyMobile(@Valid @RequestBody OtpCodeRequest request) {
+        userService.verifyMobileForRegistration(request);
+        return Map.of("message", "Mobile verified. Please complete your details within 15 minutes.");
+    }
+
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return withRefreshCookie(userService.login(request));

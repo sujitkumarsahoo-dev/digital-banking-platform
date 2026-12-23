@@ -22,5 +22,6 @@ app:
     expiry-minutes: 5
     max-attempts: 3
     resend-seconds: 60
+    register-window-minutes: 15
   mail:
     from: no-reply@digitalbank.local

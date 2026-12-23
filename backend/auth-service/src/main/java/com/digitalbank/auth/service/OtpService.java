@@ -33,6 +33,9 @@ public class OtpService {
     @Value("${app.otp.resend-seconds}")
     private long resendSeconds;
 
+    @Value("${app.otp.register-window-minutes}")
+    private long registerWindowMinutes;
+
     /** Creates a new code, cancels older ones, stores only its hash, and returns the raw code to send. */
     @Transactional
     public String issue(String destination, OtpChannel channel, OtpPurpose purpose) {
@@ -55,7 +58,7 @@ public class OtpService {
         return code;
     }
 
-    /** Checks the code. Success marks it used; a wrong code counts an attempt; the last attempt kills it. */
+    /** Checks the code. Success marks it used and verified; a wrong code counts an attempt; the last attempt kills it. */
     @Transactional(noRollbackFor = InvalidOtpException.class)
     public void verify(String destination, OtpPurpose purpose, String code) {
         OtpCode otp = otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(destination, purpose)
@@ -68,11 +71,22 @@ public class OtpService {
         if (!passwordEncoder.matches(code, otp.getCodeHash())) {
             otp.setAttempts(otp.getAttempts() + 1);
             if (otp.getAttempts() >= maxAttempts) {
-                otp.setUsed(true);   // too many tries: this code is dead
+                otp.setUsed(true);   // too many tries: this code is dead (but NOT verified)
             }
             throw new InvalidOtpException();
         }
 
-        otp.setUsed(true);   // single use
+        // Only reached when the code is CORRECT
+        otp.setUsed(true);                         // single use
+        otp.setVerifiedAt(LocalDateTime.now());    // remember when the mobile/email was proven
+    }
+
+    /** True if the newest REGISTER code for this mobile was verified recently. */
+    @Transactional(readOnly = true)
+    public boolean isMobileVerifiedForRegistration(String mobile) {
+        return otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(mobile, OtpPurpose.REGISTER)
+                .map(OtpCode::getVerifiedAt)
+                .filter(at -> at.isAfter(LocalDateTime.now().minusMinutes(registerWindowMinutes)))
+                .isPresent();
     }
 }

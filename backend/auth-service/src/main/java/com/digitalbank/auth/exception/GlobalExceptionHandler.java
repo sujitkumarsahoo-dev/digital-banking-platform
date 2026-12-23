@@ -70,4 +70,9 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 "Request body is not valid JSON.");
     }
+
+    @ExceptionHandler(MobileNotVerifiedException.class)
+    public ProblemDetail handleMobileNotVerified(MobileNotVerifiedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
 }
