@@ -1,14 +1,12 @@
 package com.digitalbank.auth.controller;
 
-import com.digitalbank.auth.dto.LoginRequest;
-import com.digitalbank.auth.dto.LoginResponse;
-import com.digitalbank.auth.dto.RegisterRequest;
-import com.digitalbank.auth.dto.RegisterResponse;
-import com.digitalbank.auth.dto.SendOtpRequest;
+import com.digitalbank.auth.dto.*;
 import com.digitalbank.auth.exception.InvalidRefreshTokenException;
 import com.digitalbank.auth.service.LoginResult;
 import com.digitalbank.auth.service.OtpDeliveryService;
 import com.digitalbank.auth.service.UserService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -18,13 +16,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import com.digitalbank.auth.dto.OtpCodeRequest;
+
 import java.time.Duration;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
+@Tag(name = "Auth", description = "Sign-up, sign-in and session endpoints")
 public class AuthController {
 
     private static final String REFRESH_COOKIE = "refresh_token";
@@ -44,6 +43,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
+    @SecurityRequirement(name = "bearerAuth")
     public RegisterResponse me(@AuthenticationPrincipal Jwt jwt) {
         return userService.getProfile(Long.valueOf(jwt.getSubject()));
     }

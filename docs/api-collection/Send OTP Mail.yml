@@ -9,9 +9,11 @@ http:
   body:
     type: json
     data: |-
-      //Login{ "destination": "amit.patel@example.com", "purpose": "LOGIN" }
+      //Login
+      // "destination": "amit.patel@example.com", "purpose": "LOGIN" }
       //Unkown login{ "destination": "nobody@example.com", "purpose": "LOGIN" }
-      { "destination": "amit.patel@example.com", "purpose": "REGISTER" }
+      //{ "destination": "amit.patel@example.com", "purpose": "REGISTER" }
+      { "destination": "amit.patel@example.com", "purpose": "UNLOCK" }
 
 settings:
   encodeUrl: true

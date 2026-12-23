@@ -1,5 +1,5 @@
 info:
-  name: Send OTP Mail Phone
+  name: Send OTP Phone
   type: http
   seq: 7
 
@@ -9,8 +9,8 @@ http:
   body:
     type: json
     data: |-
-      //{ "destination": "9988776655", "purpose": "LOGIN" }
-      //Account Exist { "destination": "9988776655", "purpose": "REGISTER" }
+      { "destination": "9988776655", "purpose": "LOGIN" }
+      //Account Exist{ "destination": "9988776655", "purpose": "REGISTER" }
       //new mobile register { "destination": "7766554433", "purpose": "REGISTER" }
 
 settings:

@@ -6,6 +6,9 @@ info:
 http:
   method: POST
   url: http://localhost:8081/api/v1/auth/unlock
+  body:
+    type: json
+    data: '{ "identifier": "amit.patel@example.com", "code": "472246" }'
   auth: inherit
 
 settings:
