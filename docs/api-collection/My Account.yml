@@ -1,0 +1,18 @@
+info:
+  name: My Account
+  type: http
+  seq: 19
+
+http:
+  method: GET
+  url: http://localhost:8080/api/v1/accounts/500100000001
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
