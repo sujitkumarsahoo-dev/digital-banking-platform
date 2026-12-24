@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: http://localhost:8080/api/v1/accounts/500100000001
+  url: http://localhost:8080/api/v1/accounts/500100000002
   auth:
     type: bearer
     token: "{{accessToken}}"
