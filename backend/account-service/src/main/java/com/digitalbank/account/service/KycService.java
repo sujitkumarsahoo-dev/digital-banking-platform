@@ -9,22 +9,28 @@ import com.digitalbank.account.exception.KycNotFoundException;
 import com.digitalbank.account.exception.UnderageException;
 import com.digitalbank.account.repository.KycApplicationRepository;
 import lombok.RequiredArgsConstructor;
+import org.operaton.bpm.engine.RuntimeService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class KycService {
 
+    /** Must match the process id in kyc-review.bpmn. */
+    private static final String PROCESS_KEY = "kyc-review";
+
     /** Every status except EXPIRED blocks a new application (rejected customers visit a branch). */
     private static final Set<KycStatus> BLOCKING = EnumSet.complementOf(EnumSet.of(KycStatus.EXPIRED));
 
     private final KycApplicationRepository kycRepository;
+    private final RuntimeService runtimeService;
 
     @Transactional
     public KycResponse submit(Long userId, KycSubmitRequest request) {
@@ -51,7 +57,13 @@ public class KycService {
         kyc.setIncomeSource(request.incomeSource());
         kyc.setStatus(KycStatus.SUBMITTED);
 
-        return KycResponse.from(kycRepository.save(kyc));
+        KycApplication saved = kycRepository.save(kyc);
+
+        // Runs the auto checks right away, then waits at the maker's task
+        runtimeService.startProcessInstanceByKey(PROCESS_KEY, saved.getId().toString(),
+                Map.of("kycId", saved.getId()));
+
+        return KycResponse.from(saved);
     }
 
     @Transactional(readOnly = true)

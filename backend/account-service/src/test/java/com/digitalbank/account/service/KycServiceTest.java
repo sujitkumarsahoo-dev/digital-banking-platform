@@ -16,8 +16,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.operaton.bpm.engine.RuntimeService;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,14 +29,18 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class KycServiceTest {
 
     private static final Long USER_ID = 2L;
+    private static final Long KYC_ID = 10L;
+    private static final LocalDate ADULT = LocalDate.of(1995, 6, 15);
 
     @Mock KycApplicationRepository kycRepository;
+    @Mock RuntimeService runtimeService;
 
     @InjectMocks KycService kycService;
 
@@ -44,28 +50,44 @@ class KycServiceTest {
                 MaritalStatus.SINGLE, false, IncomeSource.SALARY);
     }
 
+    /** No earlier application, and save() sets an id like the real database does. */
+    private void newApplicationCanBeSaved() {
+        when(kycRepository.existsByUserIdAndStatusIn(eq(USER_ID), anyCollection())).thenReturn(false);
+        when(kycRepository.save(any(KycApplication.class))).thenAnswer(inv -> {
+            KycApplication kyc = inv.getArgument(0);
+            kyc.setId(KYC_ID);
+            return kyc;
+        });
+    }
+
     @Test
     void submit_adult_savesOnlyLastFourAadhaarDigits() {
-        when(kycRepository.existsByUserIdAndStatusIn(eq(USER_ID), anyCollection())).thenReturn(false);
-        when(kycRepository.save(any(KycApplication.class))).thenAnswer(inv -> inv.getArgument(0));
+        newApplicationCanBeSaved();
 
-        KycResponse response = kycService.submit(USER_ID, request(LocalDate.of(1995, 6, 15), "abcde1234f"));
+        KycResponse response = kycService.submit(USER_ID, request(ADULT, "abcde1234f"));
 
         ArgumentCaptor<KycApplication> saved = ArgumentCaptor.forClass(KycApplication.class);
         verify(kycRepository).save(saved.capture());
         assertThat(saved.getValue().getAadhaarLast4()).isEqualTo("0123");
         assertThat(saved.getValue().getPan()).isEqualTo("ABCDE1234F");        // stored upper-case
-        assertThat(saved.getValue().getStatus()).isEqualTo(KycStatus.SUBMITTED);
         assertThat(saved.getValue().getUserId()).isEqualTo(USER_ID);
         assertThat(response.maskedAadhaar()).isEqualTo("XXXX-XXXX-0123");
     }
 
     @Test
-    void submit_blankPan_isStoredAsNull() {
-        when(kycRepository.existsByUserIdAndStatusIn(eq(USER_ID), anyCollection())).thenReturn(false);
-        when(kycRepository.save(any(KycApplication.class))).thenAnswer(inv -> inv.getArgument(0));
+    void submit_startsReviewWorkflowForTheSavedKyc() {
+        newApplicationCanBeSaved();
 
-        KycResponse response = kycService.submit(USER_ID, request(LocalDate.of(1995, 6, 15), ""));
+        kycService.submit(USER_ID, request(ADULT, null));
+
+        verify(runtimeService).startProcessInstanceByKey("kyc-review", "10", Map.of("kycId", KYC_ID));
+    }
+
+    @Test
+    void submit_blankPan_isStoredAsNull() {
+        newApplicationCanBeSaved();
+
+        KycResponse response = kycService.submit(USER_ID, request(ADULT, ""));
 
         assertThat(response.panProvided()).isFalse();
     }
@@ -75,14 +97,15 @@ class KycServiceTest {
         LocalDate seventeenYearsAgo = LocalDate.now().minusYears(17);
 
         assertThatThrownBy(() -> kycService.submit(USER_ID, request(seventeenYearsAgo, null)))
-                .isInstanceOf(UnderageException.class);
+                .isInstanceOf(UnderageException.class)
+                .hasMessageContaining("visit a branch");
         verify(kycRepository, never()).save(any());
+        verifyNoInteractions(runtimeService);
     }
 
     @Test
     void submit_exactly18Today_isAllowed() {
-        when(kycRepository.existsByUserIdAndStatusIn(eq(USER_ID), anyCollection())).thenReturn(false);
-        when(kycRepository.save(any(KycApplication.class))).thenAnswer(inv -> inv.getArgument(0));
+        newApplicationCanBeSaved();
 
         kycService.submit(USER_ID, request(LocalDate.now().minusYears(18), null));
 
@@ -93,9 +116,10 @@ class KycServiceTest {
     void submit_whenApplicationAlreadyExists_isRefused() {
         when(kycRepository.existsByUserIdAndStatusIn(eq(USER_ID), anyCollection())).thenReturn(true);
 
-        assertThatThrownBy(() -> kycService.submit(USER_ID, request(LocalDate.of(1995, 6, 15), null)))
+        assertThatThrownBy(() -> kycService.submit(USER_ID, request(ADULT, null)))
                 .isInstanceOf(KycAlreadyExistsException.class);
         verify(kycRepository, never()).save(any());
+        verifyNoInteractions(runtimeService);
     }
 
     @Test
