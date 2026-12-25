@@ -12,3 +12,11 @@ app:
 
 server:
   port: 8082
+
+operaton:
+  bpm:
+    database:
+      schema-update: true
+    history-level: audit
+    job-execution:
+      enabled: false
