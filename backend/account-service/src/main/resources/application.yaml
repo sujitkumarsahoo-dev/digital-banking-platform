@@ -19,4 +19,4 @@ operaton:
       schema-update: true
     history-level: audit
     job-execution:
-      enabled: false
+      enabled: true
