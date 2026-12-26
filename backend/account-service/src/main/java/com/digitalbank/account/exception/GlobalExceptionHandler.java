@@ -1,5 +1,6 @@
 package com.digitalbank.account.exception;
 
+import org.operaton.bpm.engine.OptimisticLockingException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -33,9 +34,26 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    @ExceptionHandler(CommentRequiredException.class)
+    public ProblemDetail handleCommentRequired(CommentRequiredException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
     @ExceptionHandler(KycAlreadyExistsException.class)
     public ProblemDetail handleKycExists(KycAlreadyExistsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(WrongReviewStageException.class)
+    public ProblemDetail handleWrongStage(WrongReviewStageException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** Two reviewers decided the same application at the same moment; only the first one counts. */
+    @ExceptionHandler(OptimisticLockingException.class)
+    public ProblemDetail handleSimultaneousDecision(OptimisticLockingException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Someone else has just updated this application. Please refresh.");
     }
 
     @ExceptionHandler(KycNotFoundException.class)

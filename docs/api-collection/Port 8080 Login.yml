@@ -18,7 +18,7 @@ http:
 runtime:
   scripts:
     - type: after-response
-      code: bru.setEnvVar("accessToken", res.body.accessToken);
+      code: bru.setVar("accessToken", res.body.accessToken);
 
 settings:
   encodeUrl: true

@@ -22,7 +22,7 @@ public class KycController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('CUSTOMER')")
     public KycResponse submit(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody KycSubmitRequest request) {
-        return kycService.submit(Long.valueOf(jwt.getSubject()), request);
+        return kycService.submit(Long.valueOf(jwt.getSubject()), jwt.getClaimAsString("name"), request);
     }
 
     @GetMapping("/me")

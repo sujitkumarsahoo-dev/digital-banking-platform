@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 class KycServiceTest {
 
     private static final Long USER_ID = 2L;
+    private static final String NAME = "Amit Patel";
     private static final Long KYC_ID = 10L;
     private static final LocalDate ADULT = LocalDate.of(1995, 6, 15);
 
@@ -60,25 +61,39 @@ class KycServiceTest {
         });
     }
 
+    private KycApplication savedKyc() {
+        ArgumentCaptor<KycApplication> saved = ArgumentCaptor.forClass(KycApplication.class);
+        verify(kycRepository).save(saved.capture());
+        return saved.getValue();
+    }
+
     @Test
     void submit_adult_savesOnlyLastFourAadhaarDigits() {
         newApplicationCanBeSaved();
 
-        KycResponse response = kycService.submit(USER_ID, request(ADULT, "abcde1234f"));
+        KycResponse response = kycService.submit(USER_ID, NAME, request(ADULT, "abcde1234f"));
 
-        ArgumentCaptor<KycApplication> saved = ArgumentCaptor.forClass(KycApplication.class);
-        verify(kycRepository).save(saved.capture());
-        assertThat(saved.getValue().getAadhaarLast4()).isEqualTo("0123");
-        assertThat(saved.getValue().getPan()).isEqualTo("ABCDE1234F");        // stored upper-case
-        assertThat(saved.getValue().getUserId()).isEqualTo(USER_ID);
+        KycApplication saved = savedKyc();
+        assertThat(saved.getAadhaarLast4()).isEqualTo("0123");
+        assertThat(saved.getPan()).isEqualTo("ABCDE1234F");        // stored upper-case
+        assertThat(saved.getUserId()).isEqualTo(USER_ID);
         assertThat(response.maskedAadhaar()).isEqualTo("XXXX-XXXX-0123");
+    }
+
+    @Test
+    void submit_savesCustomerNameForTheReviewer() {
+        newApplicationCanBeSaved();
+
+        kycService.submit(USER_ID, NAME, request(ADULT, null));
+
+        assertThat(savedKyc().getCustomerName()).isEqualTo(NAME);
     }
 
     @Test
     void submit_startsReviewWorkflowForTheSavedKyc() {
         newApplicationCanBeSaved();
 
-        kycService.submit(USER_ID, request(ADULT, null));
+        kycService.submit(USER_ID, NAME, request(ADULT, null));
 
         verify(runtimeService).startProcessInstanceByKey("kyc-review", "10", Map.of("kycId", KYC_ID));
     }
@@ -87,7 +102,7 @@ class KycServiceTest {
     void submit_blankPan_isStoredAsNull() {
         newApplicationCanBeSaved();
 
-        KycResponse response = kycService.submit(USER_ID, request(ADULT, ""));
+        KycResponse response = kycService.submit(USER_ID, NAME, request(ADULT, ""));
 
         assertThat(response.panProvided()).isFalse();
     }
@@ -96,7 +111,7 @@ class KycServiceTest {
     void submit_under18_isRefused() {
         LocalDate seventeenYearsAgo = LocalDate.now().minusYears(17);
 
-        assertThatThrownBy(() -> kycService.submit(USER_ID, request(seventeenYearsAgo, null)))
+        assertThatThrownBy(() -> kycService.submit(USER_ID, NAME, request(seventeenYearsAgo, null)))
                 .isInstanceOf(UnderageException.class)
                 .hasMessageContaining("visit a branch");
         verify(kycRepository, never()).save(any());
@@ -107,7 +122,7 @@ class KycServiceTest {
     void submit_exactly18Today_isAllowed() {
         newApplicationCanBeSaved();
 
-        kycService.submit(USER_ID, request(LocalDate.now().minusYears(18), null));
+        kycService.submit(USER_ID, NAME, request(LocalDate.now().minusYears(18), null));
 
         verify(kycRepository).save(any(KycApplication.class));
     }
@@ -116,7 +131,7 @@ class KycServiceTest {
     void submit_whenApplicationAlreadyExists_isRefused() {
         when(kycRepository.existsByUserIdAndStatusIn(eq(USER_ID), anyCollection())).thenReturn(true);
 
-        assertThatThrownBy(() -> kycService.submit(USER_ID, request(ADULT, null)))
+        assertThatThrownBy(() -> kycService.submit(USER_ID, NAME, request(ADULT, null)))
                 .isInstanceOf(KycAlreadyExistsException.class);
         verify(kycRepository, never()).save(any());
         verifyNoInteractions(runtimeService);

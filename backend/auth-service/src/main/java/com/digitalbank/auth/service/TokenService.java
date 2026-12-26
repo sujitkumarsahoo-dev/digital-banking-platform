@@ -12,6 +12,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +33,7 @@ public class TokenService {
                 .expiresAt(now.plus(accessTokenMinutes, ChronoUnit.MINUTES))
                 .subject(String.valueOf(user.getId()))
                 .claim("role", user.getRole().name())
+                .claim("name", fullName(user))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
@@ -37,5 +41,12 @@ public class TokenService {
 
     public long accessTokenSeconds() {
         return accessTokenMinutes * 60;
+    }
+
+    /** Skips the middle name when there isn't one. */
+    private String fullName(User user) {
+        return Stream.of(user.getFirstName(), user.getMiddleName(), user.getLastName())
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining(" "));
     }
 }

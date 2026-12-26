@@ -22,6 +22,9 @@ public class KycApplication {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    @Column(name = "customer_name", length = 160)
+    private String customerName;
+
     @Column(name = "date_of_birth", nullable = false)
     private LocalDate dateOfBirth;
 

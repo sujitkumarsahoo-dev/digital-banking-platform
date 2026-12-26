@@ -33,7 +33,7 @@ public class KycService {
     private final RuntimeService runtimeService;
 
     @Transactional
-    public KycResponse submit(Long userId, KycSubmitRequest request) {
+    public KycResponse submit(Long userId, String customerName, KycSubmitRequest request) {
         if (Period.between(request.dateOfBirth(), LocalDate.now()).getYears() < 18) {
             throw new UnderageException();
         }
@@ -43,6 +43,7 @@ public class KycService {
 
         KycApplication kyc = new KycApplication();
         kyc.setUserId(userId);
+        kyc.setCustomerName(customerName);   // from the signed token, never from the request body
         kyc.setDateOfBirth(request.dateOfBirth());
         kyc.setFatherName(request.fatherName().trim());
         kyc.setMotherName(request.motherName().trim());
