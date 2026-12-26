@@ -2,15 +2,14 @@ name: Sit
 variables:
   - name: Name
     value: http://localhost:8080
+    description: ""
   - secret: true
     name: makerPassword
-    description: ""
   - secret: true
     name: checkerPassword
-    description: ""
   - secret: true
     name: adminPassword
-    description: ""
   - secret: true
     name: staffPassword
-    description: ""
+  - secret: true
+    name: accessToken

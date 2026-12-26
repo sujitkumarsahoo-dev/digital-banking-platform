@@ -4,19 +4,25 @@ import com.digitalbank.account.dto.KycResponse;
 import com.digitalbank.account.dto.KycSubmitRequest;
 import com.digitalbank.account.entity.IncomeSource;
 import com.digitalbank.account.entity.KycApplication;
+import com.digitalbank.account.entity.KycAuditAction;
+import com.digitalbank.account.entity.KycAuditLog;
 import com.digitalbank.account.entity.KycStatus;
 import com.digitalbank.account.entity.MaritalStatus;
 import com.digitalbank.account.exception.KycAlreadyExistsException;
+import com.digitalbank.account.exception.KycNotAwaitingCustomerException;
 import com.digitalbank.account.exception.KycNotFoundException;
 import com.digitalbank.account.exception.UnderageException;
 import com.digitalbank.account.repository.KycApplicationRepository;
+import com.digitalbank.account.repository.KycAuditLogRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -41,7 +47,9 @@ class KycServiceTest {
     private static final LocalDate ADULT = LocalDate.of(1995, 6, 15);
 
     @Mock KycApplicationRepository kycRepository;
+    @Mock KycAuditLogRepository auditRepository;
     @Mock RuntimeService runtimeService;
+    @Mock(answer = Answers.RETURNS_SELF) MessageCorrelationBuilder correlation;
 
     @InjectMocks KycService kycService;
 
@@ -66,6 +74,19 @@ class KycServiceTest {
         verify(kycRepository).save(saved.capture());
         return saved.getValue();
     }
+
+    private KycApplication existingKyc(KycStatus status) {
+        KycApplication kyc = new KycApplication();
+        kyc.setId(KYC_ID);
+        kyc.setUserId(USER_ID);
+        kyc.setFatherName("Wrong Name");
+        kyc.setAadhaarLast4("0123");
+        kyc.setStatus(status);
+        when(kycRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(kyc));
+        return kyc;
+    }
+
+    // ---------- submit ----------
 
     @Test
     void submit_adult_savesOnlyLastFourAadhaarDigits() {
@@ -135,6 +156,55 @@ class KycServiceTest {
                 .isInstanceOf(KycAlreadyExistsException.class);
         verify(kycRepository, never()).save(any());
         verifyNoInteractions(runtimeService);
+    }
+
+    // ---------- resubmit ----------
+
+    @Test
+    void resubmit_correctsTheForm_writesAudit_andWakesTheWorkflow() {
+        KycApplication kyc = existingKyc(KycStatus.INFO_REQUESTED);
+        when(runtimeService.createMessageCorrelation("KycResubmitted")).thenReturn(correlation);
+
+        kycService.resubmit(USER_ID, NAME, request(ADULT, null));
+
+        assertThat(kyc.getFatherName()).isEqualTo("Rakesh Patel");
+        ArgumentCaptor<KycAuditLog> audit = ArgumentCaptor.forClass(KycAuditLog.class);
+        verify(auditRepository).save(audit.capture());
+        assertThat(audit.getValue().getAction()).isEqualTo(KycAuditAction.RESUBMITTED);
+        assertThat(audit.getValue().getActorId()).isEqualTo(USER_ID);
+        verify(correlation).processInstanceBusinessKey("10");
+        verify(correlation).correlate();
+    }
+
+    @Test
+    void resubmit_whenBankDidNotAsk_isRefused() {
+        KycApplication kyc = existingKyc(KycStatus.MAKER_REVIEW);
+
+        assertThatThrownBy(() -> kycService.resubmit(USER_ID, NAME, request(ADULT, null)))
+                .isInstanceOf(KycNotAwaitingCustomerException.class);
+        assertThat(kyc.getFatherName()).isEqualTo("Wrong Name");        // nothing changed
+        verifyNoInteractions(auditRepository, runtimeService);
+    }
+
+    // ---------- my KYC ----------
+
+    @Test
+    void getMine_whenInfoIsRequested_showsTheMakersComment() {
+        existingKyc(KycStatus.INFO_REQUESTED);
+        KycAuditLog log = new KycAuditLog();
+        log.setComment("Please correct the names.");
+        when(auditRepository.findFirstByKycIdAndActionOrderByIdDesc(KYC_ID, KycAuditAction.INFO_REQUESTED))
+                .thenReturn(Optional.of(log));
+
+        assertThat(kycService.getMine(USER_ID).infoNeeded()).isEqualTo("Please correct the names.");
+    }
+
+    @Test
+    void getMine_inOtherStatuses_showsNoComment() {
+        existingKyc(KycStatus.MAKER_REVIEW);
+
+        assertThat(kycService.getMine(USER_ID).infoNeeded()).isNull();
+        verifyNoInteractions(auditRepository);
     }
 
     @Test

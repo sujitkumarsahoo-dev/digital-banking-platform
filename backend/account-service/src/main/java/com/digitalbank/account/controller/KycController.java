@@ -25,6 +25,13 @@ public class KycController {
         return kycService.submit(Long.valueOf(jwt.getSubject()), jwt.getClaimAsString("name"), request);
     }
 
+    /** No id in the URL: customers can only change their own application. */
+    @PutMapping
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public KycResponse resubmit(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody KycSubmitRequest request) {
+        return kycService.resubmit(Long.valueOf(jwt.getSubject()), jwt.getClaimAsString("name"), request);
+    }
+
     @GetMapping("/me")
     public KycResponse myKyc(@AuthenticationPrincipal Jwt jwt) {
         return kycService.getMine(Long.valueOf(jwt.getSubject()));

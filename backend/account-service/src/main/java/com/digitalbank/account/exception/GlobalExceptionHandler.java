@@ -44,12 +44,17 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    @ExceptionHandler(KycNotAwaitingCustomerException.class)
+    public ProblemDetail handleNotAwaitingCustomer(KycNotAwaitingCustomerException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     @ExceptionHandler(WrongReviewStageException.class)
     public ProblemDetail handleWrongStage(WrongReviewStageException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
-    /** Two reviewers decided the same application at the same moment; only the first one counts. */
+    /** Two people changed the same application at the same moment; only the first one counts. */
     @ExceptionHandler(OptimisticLockingException.class)
     public ProblemDetail handleSimultaneousDecision(OptimisticLockingException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
