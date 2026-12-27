@@ -13,15 +13,19 @@ http:
   body:
     type: json
     data: |-
-      {
-        "decision": "REQUEST_INFO"
-      }
+      // {
+      //   "decision": "REQUEST_INFO"
+      // }
 
 
-      {
-        "decision": "REQUEST_INFO",
-        "comment": "Father's and mother's names look wrong. Please correct them."
-      }
+      // {
+      //   "decision": "REQUEST_INFO",
+      //   "comment": "Father's and mother's names look wrong. Please correct them."
+      // }
+
+      // { "decision": "SEND_TO_CHECKER" }
+
+      { "decision": "SEND_TO_CHECKER", "comment": "Address rechecked." }
   auth:
     type: bearer
     token: "{{accessToken}}"

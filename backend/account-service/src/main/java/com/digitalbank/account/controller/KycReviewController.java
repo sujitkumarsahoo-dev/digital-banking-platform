@@ -1,5 +1,6 @@
 package com.digitalbank.account.controller;
 
+import com.digitalbank.account.dto.CheckerDecisionRequest;
 import com.digitalbank.account.dto.KycQueueItem;
 import com.digitalbank.account.dto.KycReviewDetail;
 import com.digitalbank.account.dto.MakerDecisionRequest;
@@ -47,6 +48,15 @@ public class KycReviewController {
                                          @PathVariable("id") Long id,
                                          @Valid @RequestBody MakerDecisionRequest request) {
         return reviewService.makerDecision(id, Long.valueOf(jwt.getSubject()),
+                jwt.getClaimAsString("name"), request);
+    }
+
+    @PostMapping("/{id}/checker-decision")
+    @PreAuthorize("hasRole('KYC_CHECKER')")
+    public KycReviewDetail checkerDecision(@AuthenticationPrincipal Jwt jwt,
+                                           @PathVariable("id") Long id,
+                                           @Valid @RequestBody CheckerDecisionRequest request) {
+        return reviewService.checkerDecision(id, Long.valueOf(jwt.getSubject()),
                 jwt.getClaimAsString("name"), request);
     }
 }

@@ -1,0 +1,30 @@
+info:
+  name: KYC Checker Decision
+  type: http
+  seq: 27
+
+http:
+  method: POST
+  url: http://localhost:8080/api/v1/kyc/reviews/:id/checker-decision
+  params:
+    - name: id
+      value: "2"
+      type: path
+  body:
+    type: json
+    data: |-
+      // // { "decision": "REFER_BACK" }
+
+      // { "decision": "REFER_BACK", "comment": "Please recheck the address." }
+
+      { "decision": "APPROVE" }
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,22 @@
+info:
+  name: KYC Checker Queue
+  type: http
+  seq: 26
+
+http:
+  method: GET
+  url: http://localhost:8080/api/v1/kyc/reviews?stage=CHECKER
+  params:
+    - name: stage
+      value: CHECKER
+      type: query
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

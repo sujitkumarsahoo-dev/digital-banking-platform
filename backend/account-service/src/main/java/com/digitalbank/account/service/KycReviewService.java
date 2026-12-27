@@ -1,5 +1,6 @@
 package com.digitalbank.account.service;
 
+import com.digitalbank.account.dto.CheckerDecisionRequest;
 import com.digitalbank.account.dto.KycQueueItem;
 import com.digitalbank.account.dto.KycReviewDetail;
 import com.digitalbank.account.dto.MakerDecisionRequest;
@@ -7,10 +8,10 @@ import com.digitalbank.account.entity.KycApplication;
 import com.digitalbank.account.entity.KycAuditAction;
 import com.digitalbank.account.entity.KycAuditLog;
 import com.digitalbank.account.entity.KycStatus;
-import com.digitalbank.account.entity.MakerDecision;
 import com.digitalbank.account.entity.ReviewStage;
 import com.digitalbank.account.exception.CommentRequiredException;
 import com.digitalbank.account.exception.KycNotFoundException;
+import com.digitalbank.account.exception.SameReviewerException;
 import com.digitalbank.account.exception.WrongReviewStageException;
 import com.digitalbank.account.repository.KycApplicationRepository;
 import com.digitalbank.account.repository.KycAuditLogRepository;
@@ -28,8 +29,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class KycReviewService {
 
-    /** Id of the "KYC Maker" task in kyc-review.bpmn. */
+    /** Ids of the "KYC Maker" and "KYC Checker" tasks in kyc-review.bpmn. */
     private static final String MAKER_TASK = "Activity_1r59qvm";
+    private static final String CHECKER_TASK = "Activity_0i25su5";
 
     private final KycApplicationRepository kycRepository;
     private final KycCheckResultRepository resultRepository;
@@ -54,21 +56,54 @@ public class KycReviewService {
         KycApplication kyc = findKyc(kycId);
         Task task = findTask(kyc, ReviewStage.MAKER, MAKER_TASK);
 
-        if (request.decision() == MakerDecision.REQUEST_INFO) {
-            if (isBlank(request.comment())) {
-                throw new CommentRequiredException();
+        switch (request.decision()) {
+            case SEND_TO_CHECKER -> {
+                audit(kycId, makerId, makerName, KycAuditAction.SENT_TO_CHECKER, request.comment());
+                kyc.setStatus(KycStatus.CHECKER_REVIEW);
             }
-            audit(kycId, makerId, makerName, KycAuditAction.INFO_REQUESTED, request.comment());
-            // kycInfoRequestDelegate sets INFO_REQUESTED when the workflow moves on
-        } else {
-            audit(kycId, makerId, makerName, KycAuditAction.SENT_TO_CHECKER, request.comment());
-            kyc.setStatus(KycStatus.CHECKER_REVIEW);
+            case REQUEST_INFO -> {
+                requireComment(request.comment());
+                audit(kycId, makerId, makerName, KycAuditAction.INFO_REQUESTED, request.comment());
+                // kycInfoRequestDelegate sets INFO_REQUESTED when the workflow moves on
+            }
         }
 
         taskService.setAssignee(task.getId(), makerId.toString());
-        // makerId is kept so the checker step can refuse the same person
         taskService.complete(task.getId(),
                 Map.of("makerDecision", request.decision().name(), "makerId", makerId));
+
+        return toDetail(kyc);
+    }
+
+    @Transactional
+    public KycReviewDetail checkerDecision(Long kycId, Long checkerId, String checkerName,
+                                           CheckerDecisionRequest request) {
+        KycApplication kyc = findKyc(kycId);
+        Task task = findTask(kyc, ReviewStage.CHECKER, CHECKER_TASK);
+
+        // makerId was saved in the workflow by makerDecision
+        if (checkerId.equals(taskService.getVariable(task.getId(), "makerId"))) {
+            throw new SameReviewerException();
+        }
+
+        switch (request.decision()) {
+            // kycApprovedDelegate sets APPROVED at the end of the workflow
+            case APPROVE -> audit(kycId, checkerId, checkerName, KycAuditAction.APPROVED, request.comment());
+            case REJECT -> {
+                requireComment(request.comment());
+                audit(kycId, checkerId, checkerName, KycAuditAction.REJECTED, request.comment());
+                // kycRejectedDelegate sets REJECTED at the end of the workflow
+            }
+            case REFER_BACK -> {
+                requireComment(request.comment());
+                audit(kycId, checkerId, checkerName, KycAuditAction.REFERRED_BACK, request.comment());
+                kyc.setStatus(KycStatus.MAKER_REVIEW);
+            }
+        }
+
+        taskService.setAssignee(task.getId(), checkerId.toString());
+        taskService.complete(task.getId(),
+                Map.of("checkerDecision", request.decision().name(), "checkerId", checkerId));
 
         return toDetail(kyc);
     }
@@ -91,6 +126,12 @@ public class KycReviewService {
             throw new WrongReviewStageException(kyc.getId(), stage);
         }
         return task;
+    }
+
+    private void requireComment(String comment) {
+        if (isBlank(comment)) {
+            throw new CommentRequiredException();
+        }
     }
 
     private void audit(Long kycId, Long actorId, String actorName, KycAuditAction action, String comment) {

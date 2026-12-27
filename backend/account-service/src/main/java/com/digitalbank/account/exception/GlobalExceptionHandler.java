@@ -54,6 +54,11 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    @ExceptionHandler(SameReviewerException.class)
+    public ProblemDetail handleSameReviewer(SameReviewerException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
     /** Two people changed the same application at the same moment; only the first one counts. */
     @ExceptionHandler(OptimisticLockingException.class)
     public ProblemDetail handleSimultaneousDecision(OptimisticLockingException ex) {
