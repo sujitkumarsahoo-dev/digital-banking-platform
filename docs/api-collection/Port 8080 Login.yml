@@ -9,8 +9,12 @@ http:
   body:
     type: json
     data: |-
+      // {
+      //   "identifier": "8899001122",//Mail or Phone Number
+      //   "password": "Test@1234"
+      // }
       {
-        "identifier": "8899001122",//Mail or Phone Number
+        "identifier": "8877001122",//Mail or Phone Number
         "password": "Test@1234"
       }
   auth: inherit

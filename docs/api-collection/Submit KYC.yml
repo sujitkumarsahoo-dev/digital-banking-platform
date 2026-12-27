@@ -9,16 +9,30 @@ http:
   body:
     type: json
     data: |-
+      // {
+      //   "dateOfBirth": "1995-06-15",
+      //   "fatherName": "Rakesh Patel",
+      //   "motherName": "Sunita Patel",
+      //   "addressLine": "12 MG Road, Indiranagar",
+      //   "pincode": "560038",
+      //   "city": "Bengaluru",
+      //   "state": "Karnataka",
+      //   "aadhaarNumber": "234567890123",
+      //   "pan": "ABCDE1234F",
+      //   "maritalStatus": "SINGLE",
+      //   "pep": false,
+      //   "incomeSource": "SALARY"
+      // }
+
       {
-        "dateOfBirth": "1995-06-15",
-        "fatherName": "Rakesh Patel",
-        "motherName": "Sunita Patel",
-        "addressLine": "12 MG Road, Indiranagar",
-        "pincode": "560038",
+        "dateOfBirth": "1998-03-20",
+        "fatherName": "Mohan Das",
+        "motherName": "Lata Das",
+        "addressLine": "45 Church Street",
+        "pincode": "560001",
         "city": "Bengaluru",
         "state": "Karnataka",
-        "aadhaarNumber": "234567890123",
-        "pan": "ABCDE1234F",
+        "aadhaarNumber": "345678901234",
         "maritalStatus": "SINGLE",
         "pep": false,
         "incomeSource": "SALARY"

@@ -9,12 +9,20 @@ http:
   body:
     type: json
     data: |-
+      // {
+      //   "firstName": "Amit",
+      //   "middleName": "Kumar",
+      //   "lastName": "Patel",
+      //   "email": "amit.patel@example.com",
+      //   "mobile": "9988776655",
+      //   "password": "Test@1234"
+      // }
+
       {
-        "firstName": "Amit",
-        "middleName": "Kumar",
-        "lastName": "Patel",
-        "email": "amit.patel@example.com",
-        "mobile": "9988776655",
+        "firstName": "Kiran",
+        "lastName": "Das",
+        "email": "kiran.das@example.com",
+        "mobile": "8877001122",
         "password": "Test@1234"
       }
   auth: inherit

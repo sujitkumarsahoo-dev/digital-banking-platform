@@ -71,6 +71,11 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    @ExceptionHandler(KycCheckNotFoundException.class)
+    public ProblemDetail handleCheckNotFound(KycCheckNotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
     @ExceptionHandler(KycNotApprovedException.class)
     public ProblemDetail handleKycNotApproved(KycNotApprovedException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());

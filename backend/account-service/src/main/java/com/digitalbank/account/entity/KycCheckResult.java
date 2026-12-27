@@ -23,9 +23,15 @@ public class KycCheckResult {
     @Column(name = "check_name", nullable = false, length = 30)
     private String checkName;
 
+    /** What the auto check decided. Never changed afterwards. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private CheckOutcome outcome;
+
+    /** What the maker decided instead; empty if there is no override. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "overridden_outcome", length = 10)
+    private CheckOutcome overriddenOutcome;
 
     @Column(nullable = false, length = 200)
     private String detail;

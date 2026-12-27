@@ -1,0 +1,28 @@
+info:
+  name: KYC Override Check
+  type: http
+  seq: 29
+
+http:
+  method: POST
+  url: http://localhost:8080/api/v1/kyc/reviews/:ID/checks/PAN_FORMAT/override
+  params:
+    - name: ID
+      value: "3"
+      type: path
+  body:
+    type: json
+    data: |-
+      // { "passed": true }
+
+      { "passed": true, "reason": "Customer has no PAN and signed Form 60 at the branch." }
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
