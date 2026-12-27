@@ -8,7 +8,7 @@ http:
   url: http://localhost:8080/api/v1/auth/register/verify-mobile
   body:
     type: json
-    data: '{ "identifier": "8877001122", "code": "301782" }'
+    data: '{ "identifier": "8877003344", "code": "594174" }'
   auth: inherit
 
 settings:
