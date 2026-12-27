@@ -20,8 +20,13 @@ http:
       //   "password": "{{staffPassword}}"
       //  }
 
+      //  {
+      //   "identifier": "admin@digitalbank.local",//Mail or Phone Number
+      //   "password": "{{staffPassword}}"
+      //  }
+
        {
-        "identifier": "admin@digitalbank.local",//Mail or Phone Number
+        "identifier": "admin2@digitalbank.local",//Mail or Phone Number
         "password": "{{staffPassword}}"
        }
   auth: inherit
