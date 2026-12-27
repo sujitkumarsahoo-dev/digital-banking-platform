@@ -1,7 +1,7 @@
 info:
   name: Verify the mobile
   type: http
-  seq: 28
+  seq: 27
 
 http:
   method: POST

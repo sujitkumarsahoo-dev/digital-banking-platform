@@ -1,7 +1,7 @@
 info:
   name: "Resubmit KYC "
   type: http
-  seq: 25
+  seq: 24
 
 http:
   method: PUT

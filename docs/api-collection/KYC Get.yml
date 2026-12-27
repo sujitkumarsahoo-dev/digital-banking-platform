@@ -1,7 +1,7 @@
 info:
   name: KYC Get
   type: http
-  seq: 16
+  seq: 15
 
 http:
   method: GET

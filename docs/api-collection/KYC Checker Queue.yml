@@ -1,15 +1,11 @@
 info:
   name: KYC Checker Queue
   type: http
-  seq: 26
+  seq: 25
 
 http:
   method: GET
-  url: http://localhost:8080/api/v1/kyc/reviews?stage=CHECKER
-  params:
-    - name: stage
-      value: CHECKER
-      type: query
+  url: http://localhost:8080/api/v1/admin/accounts
   auth:
     type: bearer
     token: "{{accessToken}}"

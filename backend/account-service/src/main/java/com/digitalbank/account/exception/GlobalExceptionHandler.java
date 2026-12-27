@@ -1,6 +1,7 @@
 package com.digitalbank.account.exception;
 
 import org.operaton.bpm.engine.OptimisticLockingException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -13,6 +14,12 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    /** Newer exceptions carry their own status, so they need no method here. */
+    @ExceptionHandler(ApiException.class)
+    public ProblemDetail handleApiException(ApiException ex) {
+        return ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(MethodArgumentNotValidException ex) {
@@ -59,11 +66,11 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
-    /** Two people changed the same application at the same moment; only the first one counts. */
-    @ExceptionHandler(OptimisticLockingException.class)
-    public ProblemDetail handleSimultaneousDecision(OptimisticLockingException ex) {
+    /** Two people changed the same record at the same moment; only the first one counts. */
+    @ExceptionHandler({OptimisticLockingException.class, OptimisticLockingFailureException.class})
+    public ProblemDetail handleSimultaneousChange(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "Someone else has just updated this application. Please refresh.");
+                "Someone else has just updated this record. Please refresh.");
     }
 
     @ExceptionHandler(KycNotFoundException.class)

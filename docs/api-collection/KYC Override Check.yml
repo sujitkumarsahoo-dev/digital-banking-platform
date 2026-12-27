@@ -1,7 +1,7 @@
 info:
   name: KYC Override Check
   type: http
-  seq: 29
+  seq: 28
 
 http:
   method: POST

@@ -1,7 +1,7 @@
 info:
   name: Bank Employees Login
   type: http
-  seq: 20
+  seq: 19
 
 http:
   method: POST
@@ -9,10 +9,21 @@ http:
   body:
     type: json
     data: |-
-      {
-        "identifier": "kyc.maker@digitalbank.local",//Mail or Phone Number
+      // {
+      //   "identifier": "kyc.maker@digitalbank.local",//Mail or Phone Number
+      //   "password": "{{staffPassword}}"
+      // }
+
+
+      //  {
+      //   "identifier": "kyc.checker@digitalbank.local",//Mail or Phone Number
+      //   "password": "{{staffPassword}}"
+      //  }
+
+       {
+        "identifier": "admin@digitalbank.local",//Mail or Phone Number
         "password": "{{staffPassword}}"
-      }
+       }
   auth: inherit
 
 runtime:

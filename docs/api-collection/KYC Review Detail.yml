@@ -1,7 +1,7 @@
 info:
   name: KYC Review Detail
   type: http
-  seq: 23
+  seq: 22
 
 http:
   method: GET

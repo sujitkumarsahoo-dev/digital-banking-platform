@@ -8,7 +8,7 @@ http:
   url: http://localhost:8080/api/v1/kyc/reviews/:id/checker-decision
   params:
     - name: id
-      value: "2"
+      value: "3"
       type: path
   body:
     type: json
@@ -17,7 +17,7 @@ http:
 
       // { "decision": "REFER_BACK", "comment": "Please recheck the address." }
 
-      { "decision": "APPROVE" }
+      { "decision": "REJECT", "comment": "Address proof does not match." }
   auth:
     type: bearer
     token: "{{accessToken}}"

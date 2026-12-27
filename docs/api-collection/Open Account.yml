@@ -8,7 +8,10 @@ http:
   url: http://localhost:8080/api/v1/accounts
   body:
     type: json
-    data: '{ "type": "CURRENT" }'
+    data: |-
+      // { "type": "CURRENT" }
+
+      { "type": "SAVINGS" }
   auth:
     type: bearer
     token: "{{accessToken}}"

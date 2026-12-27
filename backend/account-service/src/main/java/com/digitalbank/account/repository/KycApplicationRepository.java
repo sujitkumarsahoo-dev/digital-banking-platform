@@ -16,4 +16,6 @@ public interface KycApplicationRepository extends JpaRepository<KycApplication, 
 
     /** Oldest first, so nobody waits forever. */
     List<KycApplication> findByStatusOrderByCreatedAtAsc(KycStatus status);
+
+    List<KycApplication> findByUserIdInAndStatus(Collection<Long> userIds, KycStatus status);
 }

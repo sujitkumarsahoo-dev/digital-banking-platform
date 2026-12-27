@@ -16,6 +16,9 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByAccountNumberAndUserId(String accountNumber, Long userId);
 
+    /** For admins only: customers must use the method above, which also checks the owner. */
+    Optional<Account> findByAccountNumber(String accountNumber);
+
     @Query(value = "SELECT nextval('account_number_seq')", nativeQuery = true)
     long nextAccountSequence();
 }
