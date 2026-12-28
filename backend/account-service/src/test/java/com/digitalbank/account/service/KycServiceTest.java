@@ -9,6 +9,7 @@ import com.digitalbank.account.entity.KycAuditAction;
 import com.digitalbank.account.entity.KycAuditLog;
 import com.digitalbank.account.entity.KycStatus;
 import com.digitalbank.account.entity.MaritalStatus;
+import com.digitalbank.account.exception.AadhaarOtpException;
 import com.digitalbank.account.exception.KycAlreadyExistsException;
 import com.digitalbank.account.exception.KycNotAwaitingCustomerException;
 import com.digitalbank.account.exception.KycNotFoundException;
@@ -34,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -44,11 +46,13 @@ class KycServiceTest {
 
     private static final Long USER_ID = 2L;
     private static final Customer AMIT = new Customer(USER_ID, "Amit Patel", "amit.patel@example.com");
+    private static final String AADHAAR = "234567890123";
     private static final Long KYC_ID = 10L;
     private static final LocalDate ADULT = LocalDate.of(1995, 6, 15);
 
     @Mock KycApplicationRepository kycRepository;
     @Mock KycAuditLogRepository auditRepository;
+    @Mock AadhaarOtpService aadhaarOtpService;
     @Mock RuntimeService runtimeService;
     @Mock(answer = Answers.RETURNS_SELF) MessageCorrelationBuilder correlation;
 
@@ -56,7 +60,7 @@ class KycServiceTest {
 
     private KycSubmitRequest request(LocalDate dateOfBirth, String pan) {
         return new KycSubmitRequest(dateOfBirth, "Rakesh Patel", "Sunita Patel", "12 MG Road",
-                "560038", "Bengaluru", "Karnataka", "234567890123", pan,
+                "560038", "Bengaluru", "Karnataka", AADHAAR, pan,
                 MaritalStatus.SINGLE, false, IncomeSource.SALARY);
     }
 
@@ -132,6 +136,17 @@ class KycServiceTest {
     }
 
     @Test
+    void submit_withoutVerifiedAadhaar_isRefused() {
+        doThrow(AadhaarOtpException.notVerified()).when(aadhaarOtpService).useVerified(USER_ID, AADHAAR);
+
+        assertThatThrownBy(() -> kycService.submit(AMIT, request(ADULT, null)))
+                .isInstanceOf(AadhaarOtpException.class)
+                .hasMessageContaining("verify your Aadhaar");
+        verify(kycRepository, never()).save(any());
+        verifyNoInteractions(runtimeService);
+    }
+
+    @Test
     void submit_under18_isRefused() {
         LocalDate seventeenYearsAgo = LocalDate.now().minusYears(17);
 
@@ -158,7 +173,7 @@ class KycServiceTest {
         assertThatThrownBy(() -> kycService.submit(AMIT, request(ADULT, null)))
                 .isInstanceOf(KycAlreadyExistsException.class);
         verify(kycRepository, never()).save(any());
-        verifyNoInteractions(runtimeService);
+        verifyNoInteractions(aadhaarOtpService, runtimeService);
     }
 
     // ---------- resubmit ----------
@@ -171,6 +186,7 @@ class KycServiceTest {
         kycService.resubmit(AMIT, request(ADULT, null));
 
         assertThat(kyc.getFatherName()).isEqualTo("Rakesh Patel");
+        verify(aadhaarOtpService).useVerified(USER_ID, AADHAAR);
         ArgumentCaptor<KycAuditLog> audit = ArgumentCaptor.forClass(KycAuditLog.class);
         verify(auditRepository).save(audit.capture());
         assertThat(audit.getValue().getAction()).isEqualTo(KycAuditAction.RESUBMITTED);
@@ -186,7 +202,7 @@ class KycServiceTest {
         assertThatThrownBy(() -> kycService.resubmit(AMIT, request(ADULT, null)))
                 .isInstanceOf(KycNotAwaitingCustomerException.class);
         assertThat(kyc.getFatherName()).isEqualTo("Wrong Name");        // nothing changed
-        verifyNoInteractions(auditRepository, runtimeService);
+        verifyNoInteractions(auditRepository, aadhaarOtpService, runtimeService);
     }
 
     // ---------- my KYC ----------

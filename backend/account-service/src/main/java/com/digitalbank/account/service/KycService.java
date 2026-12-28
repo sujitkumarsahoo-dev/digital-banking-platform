@@ -37,6 +37,7 @@ public class KycService {
 
     private final KycApplicationRepository kycRepository;
     private final KycAuditLogRepository auditRepository;
+    private final AadhaarOtpService aadhaarOtpService;
     private final RuntimeService runtimeService;
 
     @Transactional
@@ -45,6 +46,7 @@ public class KycService {
         if (kycRepository.existsByUserIdAndStatusIn(customer.userId(), BLOCKING)) {
             throw new KycAlreadyExistsException();
         }
+        aadhaarOtpService.useVerified(customer.userId(), request.aadhaarNumber());
 
         KycApplication kyc = new KycApplication();
         kyc.setUserId(customer.userId());
@@ -66,6 +68,7 @@ public class KycService {
             throw new KycNotAwaitingCustomerException();
         }
         requireAdult(request.dateOfBirth());
+        aadhaarOtpService.useVerified(customer.userId(), request.aadhaarNumber());
 
         fillForm(kyc, customer, request);
         auditResubmission(kyc.getId(), customer);
