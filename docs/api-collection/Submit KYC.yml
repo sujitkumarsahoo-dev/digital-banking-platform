@@ -1,0 +1,64 @@
+info:
+  name: Submit KYC
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: http://localhost:8080/api/v1/kyc
+  body:
+    type: json
+    data: |-
+      // {
+      //   "dateOfBirth": "1995-06-15",
+      //   "fatherName": "Rakesh Patel",
+      //   "motherName": "Sunita Patel",
+      //   "addressLine": "12 MG Road, Indiranagar",
+      //   "pincode": "560038",
+      //   "city": "Bengaluru",
+      //   "state": "Karnataka",
+      //   "aadhaarNumber": "234567890123",
+      //   "pan": "ABCDE1234F",
+      //   "maritalStatus": "SINGLE",
+      //   "pep": false,
+      //   "incomeSource": "SALARY"
+      // }
+
+      // {
+      //   "dateOfBirth": "1998-03-20",
+      //   "fatherName": "Mohan Das",
+      //   "motherName": "Lata Das",
+      //   "addressLine": "45 Church Street",
+      //   "pincode": "560001",
+      //   "city": "Bengaluru",
+      //   "state": "Karnataka",
+      //   "aadhaarNumber": "345678901234",
+      //   "maritalStatus": "SINGLE",
+      //   "pep": false,
+      //   "incomeSource": "SALARY"
+      // }
+
+      {
+        "dateOfBirth": "1997-11-05",
+        "fatherName": "Suresh Rao",
+        "motherName": "Kavita Rao",
+        "addressLine": "8 Residency Road",
+        "pincode": "560025",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "aadhaarNumber": "456789012345",
+        "pan": "ABCDE1234F",
+        "maritalStatus": "SINGLE",
+        "pep": false,
+        "incomeSource": "SALARY"
+      }
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

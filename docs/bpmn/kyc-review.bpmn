@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_1o9k5w9" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.54.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
-  <bpmn:process id="kyc-review" name="KYC Review" isExecutable="true">
+  <bpmn:process id="kyc-review" name="KYC Review" isExecutable="true" camunda:historyTimeToLive="P365D">
     <bpmn:startEvent id="Event_1ei65iz" name="KYC Submitted">
       <bpmn:outgoing>Flow_0xwhv4r</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:serviceTask id="Activity_04jtl7e" name="KYC Auto Check">
+    <bpmn:serviceTask id="Activity_04jtl7e" name="KYC Auto Check" camunda:delegateExpression="${kycAutoCheckDelegate}">
       <bpmn:incoming>Flow_0xwhv4r</bpmn:incoming>
       <bpmn:incoming>Flow_0blbrr4</bpmn:incoming>
       <bpmn:outgoing>Flow_0irlk67</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:exclusiveGateway id="Gateway_0wr5yj3" name="Maker Decision">
-      <bpmn:incoming>Flow_1m6xojv</bpmn:incoming>
-      <bpmn:outgoing>Flow_060hqwr</bpmn:outgoing>
-      <bpmn:outgoing>Flow_01oxkd1</bpmn:outgoing>
-    </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_1r59qvm" name="KYC Maker" camunda:candidateGroups="KYC_MAKER">
       <bpmn:incoming>Flow_0irlk67</bpmn:incoming>
       <bpmn:incoming>Flow_09n9c1r</bpmn:incoming>
       <bpmn:outgoing>Flow_1m6xojv</bpmn:outgoing>
     </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_0wr5yj3" name="Maker Decision">
+      <bpmn:incoming>Flow_1m6xojv</bpmn:incoming>
+      <bpmn:outgoing>Flow_060hqwr</bpmn:outgoing>
+      <bpmn:outgoing>Flow_01oxkd1</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_0i25su5" name="KYC Checker" camunda:candidateGroups="KYC_CHECKER">
       <bpmn:incoming>Flow_060hqwr</bpmn:incoming>
       <bpmn:outgoing>Flow_05pau2y</bpmn:outgoing>
@@ -29,11 +29,20 @@
       <bpmn:outgoing>Flow_0i6b43b</bpmn:outgoing>
       <bpmn:outgoing>Flow_1o9t1iq</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:inclusiveGateway id="Gateway_0nqzcqy" name="Whichever First">
+    <bpmn:sendTask id="Activity_0vupp9i" name="KYC Communication" camunda:delegateExpression="${kycInfoRequestDelegate}">
+      <bpmn:incoming>Flow_01oxkd1</bpmn:incoming>
+      <bpmn:outgoing>Flow_0k7xdo5</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:eventBasedGateway id="Gateway_0nqzcqy" name="Whichever First">
       <bpmn:incoming>Flow_0k7xdo5</bpmn:incoming>
       <bpmn:outgoing>Flow_0grtzcy</bpmn:outgoing>
       <bpmn:outgoing>Flow_0nzkys6</bpmn:outgoing>
-    </bpmn:inclusiveGateway>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Event_1vyhonu" name="KYC Resubmitted">
+      <bpmn:incoming>Flow_0grtzcy</bpmn:incoming>
+      <bpmn:outgoing>Flow_0blbrr4</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_0chi96d" messageRef="Message_0ucbdu8" />
+    </bpmn:intermediateCatchEvent>
     <bpmn:intermediateCatchEvent id="Event_0lla7kn" name="30 Days">
       <bpmn:incoming>Flow_0nzkys6</bpmn:incoming>
       <bpmn:outgoing>Flow_1pf7lqw</bpmn:outgoing>
@@ -41,37 +50,38 @@
         <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P30D</bpmn:timeDuration>
       </bpmn:timerEventDefinition>
     </bpmn:intermediateCatchEvent>
-    <bpmn:intermediateThrowEvent id="Event_1vyhonu" name="KYC Resubmitted">
-      <bpmn:incoming>Flow_0grtzcy</bpmn:incoming>
-      <bpmn:outgoing>Flow_0blbrr4</bpmn:outgoing>
-      <bpmn:messageEventDefinition id="MessageEventDefinition_0chi96d" messageRef="Message_0ucbdu8" />
-    </bpmn:intermediateThrowEvent>
-    <bpmn:sendTask id="Activity_0vupp9i" name="KYC Communication">
-      <bpmn:incoming>Flow_01oxkd1</bpmn:incoming>
-      <bpmn:outgoing>Flow_0k7xdo5</bpmn:outgoing>
-    </bpmn:sendTask>
     <bpmn:endEvent id="Event_1fgtnk1" name="Approved">
       <bpmn:incoming>Flow_0i6b43b</bpmn:incoming>
-      <bpmn:messageEventDefinition id="MessageEventDefinition_0yzl3cd" />
+      <bpmn:messageEventDefinition id="MessageEventDefinition_0yzl3cd" camunda:delegateExpression="${kycApprovedDelegate}" />
     </bpmn:endEvent>
     <bpmn:endEvent id="Event_0px632p" name="Rejected">
       <bpmn:incoming>Flow_1o9t1iq</bpmn:incoming>
-      <bpmn:messageEventDefinition id="MessageEventDefinition_0wpoj51" />
+      <bpmn:messageEventDefinition id="MessageEventDefinition_0wpoj51" camunda:delegateExpression="${kycRejectedDelegate}" />
     </bpmn:endEvent>
     <bpmn:endEvent id="Event_1eyyqu8" name="Expired">
       <bpmn:incoming>Flow_1pf7lqw</bpmn:incoming>
-      <bpmn:messageEventDefinition id="MessageEventDefinition_1kf8pwf" />
+      <bpmn:messageEventDefinition id="MessageEventDefinition_1kf8pwf" camunda:delegateExpression="${kycExpiredDelegate}" />
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_0xwhv4r" sourceRef="Event_1ei65iz" targetRef="Activity_04jtl7e" />
     <bpmn:sequenceFlow id="Flow_0blbrr4" sourceRef="Event_1vyhonu" targetRef="Activity_04jtl7e" />
     <bpmn:sequenceFlow id="Flow_0irlk67" sourceRef="Activity_04jtl7e" targetRef="Activity_1r59qvm" />
     <bpmn:sequenceFlow id="Flow_1m6xojv" sourceRef="Activity_1r59qvm" targetRef="Gateway_0wr5yj3" />
-    <bpmn:sequenceFlow id="Flow_060hqwr" name="Send to Checker" sourceRef="Gateway_0wr5yj3" targetRef="Activity_0i25su5" />
-    <bpmn:sequenceFlow id="Flow_01oxkd1" name="Recheck DOC" sourceRef="Gateway_0wr5yj3" targetRef="Activity_0vupp9i" />
-    <bpmn:sequenceFlow id="Flow_09n9c1r" name="Refer to Maker" sourceRef="Gateway_09rjvtd" targetRef="Activity_1r59qvm" />
+    <bpmn:sequenceFlow id="Flow_060hqwr" name="Send to Checker" sourceRef="Gateway_0wr5yj3" targetRef="Activity_0i25su5">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${makerDecision == 'SEND_TO_CHECKER'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_01oxkd1" name="Recheck DOC" sourceRef="Gateway_0wr5yj3" targetRef="Activity_0vupp9i">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${makerDecision == 'REQUEST_INFO'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_09n9c1r" name="Refer to Maker" sourceRef="Gateway_09rjvtd" targetRef="Activity_1r59qvm">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${checkerDecision == 'REFER_BACK'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_05pau2y" sourceRef="Activity_0i25su5" targetRef="Gateway_09rjvtd" />
-    <bpmn:sequenceFlow id="Flow_0i6b43b" name="Approve" sourceRef="Gateway_09rjvtd" targetRef="Event_1fgtnk1" />
-    <bpmn:sequenceFlow id="Flow_1o9t1iq" name="Reject" sourceRef="Gateway_09rjvtd" targetRef="Event_0px632p" />
+    <bpmn:sequenceFlow id="Flow_0i6b43b" name="Approve" sourceRef="Gateway_09rjvtd" targetRef="Event_1fgtnk1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${checkerDecision == 'APPROVE'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_1o9t1iq" name="Reject" sourceRef="Gateway_09rjvtd" targetRef="Event_0px632p">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${checkerDecision == 'REJECT'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_0k7xdo5" sourceRef="Activity_0vupp9i" targetRef="Gateway_0nqzcqy" />
     <bpmn:sequenceFlow id="Flow_0grtzcy" sourceRef="Gateway_0nqzcqy" targetRef="Event_1vyhonu" />
     <bpmn:sequenceFlow id="Flow_0nzkys6" sourceRef="Gateway_0nqzcqy" targetRef="Event_0lla7kn" />
@@ -97,11 +107,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_0vr1s7r_di" bpmnElement="Activity_1r59qvm">
         <dc:Bounds x="490" y="130" width="100" height="80" />
-        <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_06jpmsy_di" bpmnElement="Activity_0i25su5">
         <dc:Bounds x="820" y="130" width="100" height="80" />
-        <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_09rjvtd_di" bpmnElement="Gateway_09rjvtd" isMarkerVisible="true">
         <dc:Bounds x="955" y="145" width="50" height="50" />
