@@ -34,6 +34,7 @@ public class TokenService {
                 .subject(String.valueOf(user.getId()))
                 .claim("role", user.getRole().name())
                 .claim("name", fullName(user))
+                .claim("email", user.getEmail())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

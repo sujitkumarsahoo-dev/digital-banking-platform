@@ -1,5 +1,6 @@
 package com.digitalbank.account.service;
 
+import com.digitalbank.account.dto.Customer;
 import com.digitalbank.account.dto.KycResponse;
 import com.digitalbank.account.dto.KycSubmitRequest;
 import com.digitalbank.account.entity.KycApplication;
@@ -39,15 +40,15 @@ public class KycService {
     private final RuntimeService runtimeService;
 
     @Transactional
-    public KycResponse submit(Long userId, String customerName, KycSubmitRequest request) {
+    public KycResponse submit(Customer customer, KycSubmitRequest request) {
         requireAdult(request.dateOfBirth());
-        if (kycRepository.existsByUserIdAndStatusIn(userId, BLOCKING)) {
+        if (kycRepository.existsByUserIdAndStatusIn(customer.userId(), BLOCKING)) {
             throw new KycAlreadyExistsException();
         }
 
         KycApplication kyc = new KycApplication();
-        kyc.setUserId(userId);
-        fillForm(kyc, customerName, request);
+        kyc.setUserId(customer.userId());
+        fillForm(kyc, customer, request);
         KycApplication saved = kycRepository.save(kyc);
 
         // Runs the auto checks right away, then waits at the maker's task
@@ -59,15 +60,15 @@ public class KycService {
 
     /** The customer corrects the form after the maker asked for information. */
     @Transactional
-    public KycResponse resubmit(Long userId, String customerName, KycSubmitRequest request) {
-        KycApplication kyc = findLatest(userId);
+    public KycResponse resubmit(Customer customer, KycSubmitRequest request) {
+        KycApplication kyc = findLatest(customer.userId());
         if (kyc.getStatus() != KycStatus.INFO_REQUESTED) {
             throw new KycNotAwaitingCustomerException();
         }
         requireAdult(request.dateOfBirth());
 
-        fillForm(kyc, customerName, request);
-        auditResubmission(kyc.getId(), userId, customerName);
+        fillForm(kyc, customer, request);
+        auditResubmission(kyc.getId(), customer);
 
         // Wakes the waiting workflow: the auto checks run again, then the maker's task
         runtimeService.createMessageCorrelation(RESUBMITTED_MESSAGE)
@@ -96,8 +97,9 @@ public class KycService {
         }
     }
 
-    private void fillForm(KycApplication kyc, String customerName, KycSubmitRequest request) {
-        kyc.setCustomerName(customerName);   // from the signed token, never from the request body
+    private void fillForm(KycApplication kyc, Customer customer, KycSubmitRequest request) {
+        kyc.setCustomerName(customer.name());
+        kyc.setCustomerEmail(customer.email());
         kyc.setDateOfBirth(request.dateOfBirth());
         kyc.setFatherName(request.fatherName().trim());
         kyc.setMotherName(request.motherName().trim());
@@ -113,11 +115,11 @@ public class KycService {
         kyc.setStatus(KycStatus.SUBMITTED);
     }
 
-    private void auditResubmission(Long kycId, Long userId, String customerName) {
+    private void auditResubmission(Long kycId, Customer customer) {
         KycAuditLog log = new KycAuditLog();
         log.setKycId(kycId);
-        log.setActorId(userId);
-        log.setActorName(customerName);
+        log.setActorId(customer.userId());
+        log.setActorName(customer.name());
         log.setAction(KycAuditAction.RESUBMITTED);
         auditRepository.save(log);
     }

@@ -5,7 +5,11 @@ info:
 
 http:
   method: GET
-  url: http://localhost:8080/api/v1/admin/accounts
+  url: http://localhost:8080/api/v1/kyc/reviews?stage=CHECKER
+  params:
+    - name: stage
+      value: CHECKER
+      type: query
   auth:
     type: bearer
     token: "{{accessToken}}"

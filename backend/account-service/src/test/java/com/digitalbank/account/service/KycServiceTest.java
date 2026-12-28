@@ -1,5 +1,6 @@
 package com.digitalbank.account.service;
 
+import com.digitalbank.account.dto.Customer;
 import com.digitalbank.account.dto.KycResponse;
 import com.digitalbank.account.dto.KycSubmitRequest;
 import com.digitalbank.account.entity.IncomeSource;
@@ -42,7 +43,7 @@ import static org.mockito.Mockito.when;
 class KycServiceTest {
 
     private static final Long USER_ID = 2L;
-    private static final String NAME = "Amit Patel";
+    private static final Customer AMIT = new Customer(USER_ID, "Amit Patel", "amit.patel@example.com");
     private static final Long KYC_ID = 10L;
     private static final LocalDate ADULT = LocalDate.of(1995, 6, 15);
 
@@ -92,7 +93,7 @@ class KycServiceTest {
     void submit_adult_savesOnlyLastFourAadhaarDigits() {
         newApplicationCanBeSaved();
 
-        KycResponse response = kycService.submit(USER_ID, NAME, request(ADULT, "abcde1234f"));
+        KycResponse response = kycService.submit(AMIT, request(ADULT, "abcde1234f"));
 
         KycApplication saved = savedKyc();
         assertThat(saved.getAadhaarLast4()).isEqualTo("0123");
@@ -102,19 +103,21 @@ class KycServiceTest {
     }
 
     @Test
-    void submit_savesCustomerNameForTheReviewer() {
+    void submit_savesNameAndEmailFromTheToken() {
         newApplicationCanBeSaved();
 
-        kycService.submit(USER_ID, NAME, request(ADULT, null));
+        kycService.submit(AMIT, request(ADULT, null));
 
-        assertThat(savedKyc().getCustomerName()).isEqualTo(NAME);
+        KycApplication saved = savedKyc();
+        assertThat(saved.getCustomerName()).isEqualTo("Amit Patel");
+        assertThat(saved.getCustomerEmail()).isEqualTo("amit.patel@example.com");
     }
 
     @Test
     void submit_startsReviewWorkflowForTheSavedKyc() {
         newApplicationCanBeSaved();
 
-        kycService.submit(USER_ID, NAME, request(ADULT, null));
+        kycService.submit(AMIT, request(ADULT, null));
 
         verify(runtimeService).startProcessInstanceByKey("kyc-review", "10", Map.of("kycId", KYC_ID));
     }
@@ -123,7 +126,7 @@ class KycServiceTest {
     void submit_blankPan_isStoredAsNull() {
         newApplicationCanBeSaved();
 
-        KycResponse response = kycService.submit(USER_ID, NAME, request(ADULT, ""));
+        KycResponse response = kycService.submit(AMIT, request(ADULT, ""));
 
         assertThat(response.panProvided()).isFalse();
     }
@@ -132,7 +135,7 @@ class KycServiceTest {
     void submit_under18_isRefused() {
         LocalDate seventeenYearsAgo = LocalDate.now().minusYears(17);
 
-        assertThatThrownBy(() -> kycService.submit(USER_ID, NAME, request(seventeenYearsAgo, null)))
+        assertThatThrownBy(() -> kycService.submit(AMIT, request(seventeenYearsAgo, null)))
                 .isInstanceOf(UnderageException.class)
                 .hasMessageContaining("visit a branch");
         verify(kycRepository, never()).save(any());
@@ -143,7 +146,7 @@ class KycServiceTest {
     void submit_exactly18Today_isAllowed() {
         newApplicationCanBeSaved();
 
-        kycService.submit(USER_ID, NAME, request(LocalDate.now().minusYears(18), null));
+        kycService.submit(AMIT, request(LocalDate.now().minusYears(18), null));
 
         verify(kycRepository).save(any(KycApplication.class));
     }
@@ -152,7 +155,7 @@ class KycServiceTest {
     void submit_whenApplicationAlreadyExists_isRefused() {
         when(kycRepository.existsByUserIdAndStatusIn(eq(USER_ID), anyCollection())).thenReturn(true);
 
-        assertThatThrownBy(() -> kycService.submit(USER_ID, NAME, request(ADULT, null)))
+        assertThatThrownBy(() -> kycService.submit(AMIT, request(ADULT, null)))
                 .isInstanceOf(KycAlreadyExistsException.class);
         verify(kycRepository, never()).save(any());
         verifyNoInteractions(runtimeService);
@@ -165,7 +168,7 @@ class KycServiceTest {
         KycApplication kyc = existingKyc(KycStatus.INFO_REQUESTED);
         when(runtimeService.createMessageCorrelation("KycResubmitted")).thenReturn(correlation);
 
-        kycService.resubmit(USER_ID, NAME, request(ADULT, null));
+        kycService.resubmit(AMIT, request(ADULT, null));
 
         assertThat(kyc.getFatherName()).isEqualTo("Rakesh Patel");
         ArgumentCaptor<KycAuditLog> audit = ArgumentCaptor.forClass(KycAuditLog.class);
@@ -180,7 +183,7 @@ class KycServiceTest {
     void resubmit_whenBankDidNotAsk_isRefused() {
         KycApplication kyc = existingKyc(KycStatus.MAKER_REVIEW);
 
-        assertThatThrownBy(() -> kycService.resubmit(USER_ID, NAME, request(ADULT, null)))
+        assertThatThrownBy(() -> kycService.resubmit(AMIT, request(ADULT, null)))
                 .isInstanceOf(KycNotAwaitingCustomerException.class);
         assertThat(kyc.getFatherName()).isEqualTo("Wrong Name");        // nothing changed
         verifyNoInteractions(auditRepository, runtimeService);

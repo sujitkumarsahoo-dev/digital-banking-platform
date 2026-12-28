@@ -1,5 +1,6 @@
 package com.digitalbank.account.controller;
 
+import com.digitalbank.account.dto.Customer;
 import com.digitalbank.account.dto.KycResponse;
 import com.digitalbank.account.dto.KycSubmitRequest;
 import com.digitalbank.account.service.KycService;
@@ -22,14 +23,14 @@ public class KycController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('CUSTOMER')")
     public KycResponse submit(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody KycSubmitRequest request) {
-        return kycService.submit(Long.valueOf(jwt.getSubject()), jwt.getClaimAsString("name"), request);
+        return kycService.submit(Customer.from(jwt), request);
     }
 
     /** No id in the URL: customers can only change their own application. */
     @PutMapping
     @PreAuthorize("hasRole('CUSTOMER')")
     public KycResponse resubmit(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody KycSubmitRequest request) {
-        return kycService.resubmit(Long.valueOf(jwt.getSubject()), jwt.getClaimAsString("name"), request);
+        return kycService.resubmit(Customer.from(jwt), request);
     }
 
     @GetMapping("/me")

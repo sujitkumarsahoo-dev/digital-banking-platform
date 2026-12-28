@@ -9,6 +9,8 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET}
+  mail:
+    from: no-reply@digitalbank.local
 
 server:
   port: 8082
