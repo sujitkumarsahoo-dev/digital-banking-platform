@@ -1,0 +1,44 @@
+info:
+  name: Bank Employees Login
+  type: http
+  seq: 19
+
+http:
+  method: POST
+  url: http://localhost:8080/api/v1/auth/login
+  body:
+    type: json
+    data: |-
+      // {
+      //   "identifier": "kyc.maker@digitalbank.local",//Mail or Phone Number
+      //   "password": "{{staffPassword}}"
+      // }
+
+
+      //  {
+      //   "identifier": "kyc.checker@digitalbank.local",//Mail or Phone Number
+      //   "password": "{{staffPassword}}"
+      //  }
+
+      //  {
+      //   "identifier": "admin@digitalbank.local",//Mail or Phone Number
+      //   "password": "{{staffPassword}}"
+      //  }
+
+       {
+        "identifier": "admin2@digitalbank.local",//Mail or Phone Number
+        "password": "{{staffPassword}}"
+       }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("accessToken", res.body.accessToken);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
