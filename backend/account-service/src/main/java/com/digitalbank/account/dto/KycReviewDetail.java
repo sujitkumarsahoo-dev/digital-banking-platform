@@ -15,7 +15,7 @@ import java.util.Map;
 
 /** Everything a reviewer sees: the customer's form, the auto check report and past decisions. */
 public record KycReviewDetail(
-        Long id, Long userId, String customerName, KycStatus status,
+        Long kycId, String customerId, String customerName, KycStatus status,
         LocalDate dateOfBirth, String fatherName, String motherName,
         String addressLine, String pincode, String city, String state,
         String maskedAadhaar, String pan,
@@ -25,7 +25,7 @@ public record KycReviewDetail(
     /** Results must be ordered oldest first. */
     public static KycReviewDetail from(KycApplication kyc, List<KycCheckResult> results, List<KycAuditLog> logs) {
         return new KycReviewDetail(
-                kyc.getId(), kyc.getUserId(), kyc.getCustomerName(), kyc.getStatus(),
+                kyc.getId(), CustomerId.of(kyc.getUserId()), kyc.getCustomerName(), kyc.getStatus(),
                 kyc.getDateOfBirth(), kyc.getFatherName(), kyc.getMotherName(),
                 kyc.getAddressLine(), kyc.getPincode(), kyc.getCity(), kyc.getState(),
                 "XXXX-XXXX-" + kyc.getAadhaarLast4(), kyc.getPan(),

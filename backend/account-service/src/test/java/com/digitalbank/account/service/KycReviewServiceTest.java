@@ -112,7 +112,7 @@ class KycReviewServiceTest {
                 .thenReturn(List.of(kyc(KycStatus.MAKER_REVIEW)));
 
         assertThat(reviewService.queue(ReviewStage.MAKER))
-                .extracting(KycQueueItem::id).containsExactly(KYC_ID);
+                .extracting(KycQueueItem::kycId).containsExactly(KYC_ID);
     }
 
     @Test

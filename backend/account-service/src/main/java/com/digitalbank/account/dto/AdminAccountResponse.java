@@ -8,11 +8,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /** What an admin sees: the account and its owner. */
-public record AdminAccountResponse(String accountNumber, Long userId, String customerName, AccountType type,
+public record AdminAccountResponse(String accountNumber, String customerId, String customerName, AccountType type,
                                    AccountStatus status, BigDecimal balance, LocalDateTime openedAt) {
 
     public static AdminAccountResponse from(Account account, String customerName) {
-        return new AdminAccountResponse(account.getAccountNumber(), account.getUserId(), customerName,
+        return new AdminAccountResponse(account.getAccountNumber(), CustomerId.of(account.getUserId()), customerName,
                 account.getType(), account.getStatus(), account.getBalance(), account.getCreatedAt());
     }
 }
