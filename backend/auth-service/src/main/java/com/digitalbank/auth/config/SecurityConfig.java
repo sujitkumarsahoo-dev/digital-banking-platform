@@ -22,7 +22,8 @@ public class SecurityConfig {
             "/api/v1/auth/register/verify-mobile",
             "/api/v1/auth/logout",
             "/api/v1/auth/unlock",
-            "/api/v1/auth/otp/**"
+            "/api/v1/auth/otp/**",
+            "/oauth2/token"            // checks the client id and secret itself
     };
 
     /** Swagger UI and the OpenAPI description (local/SIT; turn off in production). */
