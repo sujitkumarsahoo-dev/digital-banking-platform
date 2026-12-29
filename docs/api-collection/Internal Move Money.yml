@@ -28,7 +28,9 @@ http:
       //   "amount": 1000.00
       // }
 
-      { "idempotencyKey": "test-withdraw-2", "type": "WITHDRAWAL", "fromAccount": "500100000003", "amount": 3030.00 }
+      // { "idempotencyKey": "test-withdraw-2", "type": "WITHDRAWAL", "fromAccount": "500100000003", "amount": 3030.00 }
+
+      { "idempotencyKey": "test-pan-1", "type": "DEPOSIT", "toAccount": "500100000003", "amount": 100.00, "panRequired": true }
   auth:
     type: bearer
     token: "{{serviceToken}}"

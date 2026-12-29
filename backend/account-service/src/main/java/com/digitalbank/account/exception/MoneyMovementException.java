@@ -34,6 +34,11 @@ public class MoneyMovementException extends ApiException {
         return new MoneyMovementException(HttpStatus.CONFLICT, "Insufficient balance.");
     }
 
+    public static MoneyMovementException panRequired() {
+        return new MoneyMovementException(HttpStatus.CONFLICT,
+                "PAN is required for deposits above ₹50,000. Please update your KYC.");
+    }
+
     public static MoneyMovementException keyReused() {
         return new MoneyMovementException(HttpStatus.CONFLICT,
                 "This idempotency key was already used for a different request.");

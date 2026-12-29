@@ -4,10 +4,13 @@ import com.digitalbank.account.dto.MoneyCommand;
 import com.digitalbank.account.dto.MovementResult;
 import com.digitalbank.account.entity.Account;
 import com.digitalbank.account.entity.AccountStatus;
+import com.digitalbank.account.entity.KycStatus;
 import com.digitalbank.account.entity.MoneyMovement;
+import com.digitalbank.account.entity.MovementType;
 import com.digitalbank.account.exception.AccountNotFoundException;
 import com.digitalbank.account.exception.MoneyMovementException;
 import com.digitalbank.account.repository.AccountRepository;
+import com.digitalbank.account.repository.KycApplicationRepository;
 import com.digitalbank.account.repository.MoneyMovementRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,6 +29,7 @@ public class MoneyService {
 
     private final AccountRepository accountRepository;
     private final MoneyMovementRepository movementRepository;
+    private final KycApplicationRepository kycRepository;
 
     /** Both balances and the record are saved together, or not at all. */
     @Transactional
@@ -50,6 +54,7 @@ public class MoneyService {
         // 3. All rules are checked before any balance changes.
         checkCanSend(from, command.amount());
         checkCanReceive(to);
+        checkPan(command);
 
         // 4. Move the money and keep a record of it.
         if (from != null) {
@@ -122,6 +127,19 @@ public class MoneyService {
     private void checkCanReceive(Account to) {
         if (to != null && to.getStatus() == AccountStatus.CLOSED) {
             throw MoneyMovementException.closed();
+        }
+    }
+
+    /** transaction-service knows today's total and asks for this check; the PAN itself never leaves this service. */
+    private void checkPan(MoneyCommand command) {
+        if (command.type() != MovementType.DEPOSIT || !command.panRequired()) {
+            return;
+        }
+        boolean panOnFile = kycRepository.findByUserIdInAndStatus(List.of(command.userId()), KycStatus.APPROVED)
+                .stream()
+                .anyMatch(kyc -> kyc.getPan() != null && !kyc.getPan().isBlank());
+        if (!panOnFile) {
+            throw MoneyMovementException.panRequired();
         }
     }
 

@@ -11,18 +11,23 @@ public record MoneyCommand(
         MovementType type,
         String fromAccount,
         String toAccount,
-        BigDecimal amount
+        BigDecimal amount,
+        boolean panRequired          // true = refuse this deposit if the customer has no PAN on file
 ) {
     public static MoneyCommand deposit(String key, Long userId, String toAccount, BigDecimal amount) {
-        return new MoneyCommand(key, userId, MovementType.DEPOSIT, null, toAccount, amount);
+        return new MoneyCommand(key, userId, MovementType.DEPOSIT, null, toAccount, amount, false);
+    }
+
+    public static MoneyCommand depositWithPan(String key, Long userId, String toAccount, BigDecimal amount) {
+        return new MoneyCommand(key, userId, MovementType.DEPOSIT, null, toAccount, amount, true);
     }
 
     public static MoneyCommand withdraw(String key, Long userId, String fromAccount, BigDecimal amount) {
-        return new MoneyCommand(key, userId, MovementType.WITHDRAWAL, fromAccount, null, amount);
+        return new MoneyCommand(key, userId, MovementType.WITHDRAWAL, fromAccount, null, amount, false);
     }
 
     public static MoneyCommand transfer(String key, Long userId, String fromAccount, String toAccount,
                                         BigDecimal amount) {
-        return new MoneyCommand(key, userId, MovementType.TRANSFER, fromAccount, toAccount, amount);
+        return new MoneyCommand(key, userId, MovementType.TRANSFER, fromAccount, toAccount, amount, false);
     }
 }
