@@ -3,6 +3,7 @@ package com.digitalbank.transaction.controller;
 import com.digitalbank.transaction.dto.DepositRequest;
 import com.digitalbank.transaction.dto.NewTransaction;
 import com.digitalbank.transaction.dto.TransactionResponse;
+import com.digitalbank.transaction.dto.WithdrawRequest;
 import com.digitalbank.transaction.entity.BankTransaction;
 import com.digitalbank.transaction.exception.InvalidIdempotencyKeyException;
 import com.digitalbank.transaction.service.TransactionService;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class TransactionController {
 
+    private static final String KEY_HEADER = "Idempotency-Key";
     private static final int MAX_KEY_LENGTH = 64;
 
     private final TransactionService transactionService;
@@ -32,16 +34,31 @@ public class TransactionController {
     @PostMapping("/deposit")
     public ResponseEntity<TransactionResponse> deposit(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestHeader(name = "Idempotency-Key", required = false) String key,
+            @RequestHeader(name = KEY_HEADER, required = false) String key,
             @Valid @RequestBody DepositRequest request) {
-        NewTransaction deposit = NewTransaction.deposit(
-                Long.valueOf(jwt.getSubject()), checked(key), request.accountNumber(), request.amount());
+        return run(jwt, NewTransaction.deposit(
+                userId(jwt), checked(key), request.accountNumber(), request.amount()));
+    }
 
-        BankTransaction result = transactionService.run(deposit, jwt.getTokenValue());
-        return ResponseEntity.status(httpStatus(result)).body(TransactionResponse.fromDeposit(result));
+    @PostMapping("/withdraw")
+    public ResponseEntity<TransactionResponse> withdraw(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = KEY_HEADER, required = false) String key,
+            @Valid @RequestBody WithdrawRequest request) {
+        return run(jwt, NewTransaction.withdrawal(
+                userId(jwt), checked(key), request.accountNumber(), request.amount()));
     }
 
     // ---------- private helpers ----------
+
+    private ResponseEntity<TransactionResponse> run(Jwt jwt, NewTransaction request) {
+        BankTransaction result = transactionService.run(request, jwt.getTokenValue());
+        return ResponseEntity.status(httpStatus(result)).body(TransactionResponse.from(result));
+    }
+
+    private Long userId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
+    }
 
     private String checked(String key) {
         if (key == null || key.isBlank() || key.length() > MAX_KEY_LENGTH) {

@@ -59,7 +59,7 @@ public class TransactionRecorder {
         }
 
         BigDecimal today = repository.totalSince(request.userId(), request.type(), COUNTED, startOfToday());
-        String problem = limitProblem(request.amount(), today);
+        String problem = limitProblem(request.type(), request.amount(), today);
 
         BankTransaction transaction = create(request);
         transaction.setStatus(problem == null ? TransactionStatus.PENDING : TransactionStatus.FAILED);
@@ -99,15 +99,24 @@ public class TransactionRecorder {
     }
 
     /** Returns the message for the customer, or null when everything is within the limits. */
-    private String limitProblem(BigDecimal amount, BigDecimal today) {
-        LimitProperties.Limit limit = limits.deposit();
+    private String limitProblem(TransactionType type, BigDecimal amount, BigDecimal today) {
+        return switch (type) {
+            case DEPOSIT -> limitProblem(limits.deposit(), "deposit", "deposit", amount, today);
+            case WITHDRAWAL -> limitProblem(limits.withdrawal(), "withdraw", "withdrawal", amount, today);
+            case TRANSFER -> throw new UnsupportedOperationException("Transfers are not built yet");
+        };
+    }
+
+    /** verb and noun are only for the message: "you can withdraw", "your withdrawal limit". */
+    private String limitProblem(LimitProperties.Limit limit, String verb, String noun,
+                                BigDecimal amount, BigDecimal today) {
         if (amount.compareTo(limit.perTransaction()) > 0) {
-            return "You can deposit up to " + Rupees.format(limit.perTransaction()) + " at a time.";
+            return "You can " + verb + " up to " + Rupees.format(limit.perTransaction()) + " at a time.";
         }
         if (today.add(amount).compareTo(limit.perDay()) > 0) {
             BigDecimal left = limit.perDay().subtract(today).max(BigDecimal.ZERO);
-            return "Your daily deposit limit is " + Rupees.format(limit.perDay())
-                    + ". You can still deposit " + Rupees.format(left) + " today.";
+            return "Your daily " + noun + " limit is " + Rupees.format(limit.perDay())
+                    + ". You can still " + verb + " " + Rupees.format(left) + " today.";
         }
         return null;
     }

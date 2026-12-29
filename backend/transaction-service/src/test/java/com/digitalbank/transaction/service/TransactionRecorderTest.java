@@ -46,17 +46,19 @@ class TransactionRecorderTest {
     @BeforeEach
     void setUp() {
         LimitProperties limits = new LimitProperties(
-                new LimitProperties.Limit(money("100000"), money("200000")), money("50000"));
+                new LimitProperties.Limit(money("100000"), money("200000")),
+                new LimitProperties.Limit(money("50000"), money("100000")),
+                money("50000"));
         recorder = new TransactionRecorder(repository, limits, CLOCK);
     }
 
-    // ---------- limits ----------
+    // ---------- deposit limits ----------
 
     @Test
     void depositWithinTheLimits_isSavedAsPending() {
-        alreadyDepositedToday("0");
+        alreadyMovedToday("0");
 
-        BankTransaction saved = start("1000").transaction();
+        BankTransaction saved = deposit("1000").transaction();
 
         assertThat(saved.getStatus()).isEqualTo(TransactionStatus.PENDING);
         assertThat(saved.isPanRequired()).isFalse();
@@ -66,23 +68,23 @@ class TransactionRecorderTest {
 
     @Test
     void exactlyFiftyThousandInADay_needsNoPan() {
-        alreadyDepositedToday("30000");
+        alreadyMovedToday("30000");
 
-        assertThat(start("20000").transaction().isPanRequired()).isFalse();
+        assertThat(deposit("20000").transaction().isPanRequired()).isFalse();
     }
 
     @Test
     void aboveFiftyThousandInADay_needsPan() {
-        alreadyDepositedToday("30000");
+        alreadyMovedToday("30000");
 
-        assertThat(start("20000.01").transaction().isPanRequired()).isTrue();
+        assertThat(deposit("20000.01").transaction().isPanRequired()).isTrue();
     }
 
     @Test
     void tooMuchAtOnce_isSavedAsFailed() {
-        alreadyDepositedToday("0");
+        alreadyMovedToday("0");
 
-        BankTransaction saved = start("100000.01").transaction();
+        BankTransaction saved = deposit("100000.01").transaction();
 
         assertThat(saved.getStatus()).isEqualTo(TransactionStatus.FAILED);
         assertThat(saved.getFailureReason()).isEqualTo("You can deposit up to ₹1,00,000 at a time.");
@@ -90,9 +92,9 @@ class TransactionRecorderTest {
 
     @Test
     void aboveTheDailyLimit_saysHowMuchIsLeft() {
-        alreadyDepositedToday("150000");
+        alreadyMovedToday("150000");
 
-        BankTransaction saved = start("60000").transaction();
+        BankTransaction saved = deposit("60000").transaction();
 
         assertThat(saved.getStatus()).isEqualTo(TransactionStatus.FAILED);
         assertThat(saved.getFailureReason())
@@ -101,19 +103,50 @@ class TransactionRecorderTest {
 
     @Test
     void exactlyTheDailyLimit_isAllowed() {
-        alreadyDepositedToday("150000");
+        alreadyMovedToday("150000");
 
-        assertThat(start("50000").transaction().getStatus()).isEqualTo(TransactionStatus.PENDING);
+        assertThat(deposit("50000").transaction().getStatus()).isEqualTo(TransactionStatus.PENDING);
     }
 
     @Test
     void aNewDayStartsAtMidnightInIndia() {
-        alreadyDepositedToday("0");
+        alreadyMovedToday("0");
 
-        start("1000");
+        deposit("1000");
 
         verify(repository).totalSince(eq(RIYA), eq(TransactionType.DEPOSIT), any(),
                 eq(Instant.parse("2026-12-29T18:30:00Z")));
+    }
+
+    // ---------- withdrawal limits ----------
+
+    @Test
+    void withdrawingTooMuchAtOnce_isSavedAsFailed() {
+        alreadyMovedToday("0");
+
+        BankTransaction saved = withdraw("50000.01").transaction();
+
+        assertThat(saved.getStatus()).isEqualTo(TransactionStatus.FAILED);
+        assertThat(saved.getFailureReason()).isEqualTo("You can withdraw up to ₹50,000 at a time.");
+    }
+
+    @Test
+    void withdrawingAboveTheDailyLimit_saysHowMuchIsLeft() {
+        alreadyMovedToday("80000");
+
+        assertThat(withdraw("30000").transaction().getFailureReason())
+                .isEqualTo("Your daily withdrawal limit is ₹1,00,000. You can still withdraw ₹20,000 today.");
+    }
+
+    @Test
+    void withdrawing_neverNeedsPan() {
+        alreadyMovedToday("45000");
+
+        BankTransaction saved = withdraw("10000").transaction();
+
+        assertThat(saved.isPanRequired()).isFalse();
+        assertThat(saved.getFromAccount()).isEqualTo(ACCOUNT);
+        assertThat(saved.getToAccount()).isNull();
     }
 
     // ---------- the same key again ----------
@@ -122,7 +155,7 @@ class TransactionRecorderTest {
     void sameKeyAgain_returnsTheEarlierTransaction() {
         BankTransaction earlier = earlierDeposit("1000", TransactionStatus.SUCCESS);
 
-        StartedTransaction started = start("1000.00");
+        StartedTransaction started = deposit("1000.00");
 
         assertThat(started.repeated()).isTrue();
         assertThat(started.transaction()).isSameAs(earlier);
@@ -133,7 +166,7 @@ class TransactionRecorderTest {
     void sameKeyWithAnotherAmount_isRejected() {
         earlierDeposit("1000", TransactionStatus.SUCCESS);
 
-        assertThatThrownBy(() -> start("2000")).isInstanceOf(KeyReusedException.class);
+        assertThatThrownBy(() -> deposit("2000")).isInstanceOf(KeyReusedException.class);
         verify(repository, never()).save(any());
     }
 
@@ -141,7 +174,7 @@ class TransactionRecorderTest {
 
     @Test
     void succeed_savesTheNewBalance() {
-        BankTransaction pending = deposit("1000", TransactionStatus.PENDING);
+        BankTransaction pending = savedDeposit("1000", TransactionStatus.PENDING);
         when(repository.findById(1L)).thenReturn(Optional.of(pending));
 
         recorder.succeed(1L, null, money("2800"));
@@ -152,7 +185,7 @@ class TransactionRecorderTest {
 
     @Test
     void aFinishedTransaction_neverChanges() {
-        BankTransaction done = deposit("1000", TransactionStatus.SUCCESS);
+        BankTransaction done = savedDeposit("1000", TransactionStatus.SUCCESS);
         when(repository.findById(1L)).thenReturn(Optional.of(done));
 
         recorder.fail(1L, "too late");
@@ -163,22 +196,26 @@ class TransactionRecorderTest {
 
     // ---------- helpers ----------
 
-    private StartedTransaction start(String amount) {
+    private StartedTransaction deposit(String amount) {
         return recorder.start(NewTransaction.deposit(RIYA, KEY, ACCOUNT, money(amount)));
     }
 
-    private void alreadyDepositedToday(String amount) {
+    private StartedTransaction withdraw(String amount) {
+        return recorder.start(NewTransaction.withdrawal(RIYA, KEY, ACCOUNT, money(amount)));
+    }
+
+    private void alreadyMovedToday(String amount) {
         when(repository.totalSince(any(), any(), any(), any())).thenReturn(money(amount));
         when(repository.save(any(BankTransaction.class))).thenAnswer(call -> call.getArgument(0));
     }
 
     private BankTransaction earlierDeposit(String amount, TransactionStatus status) {
-        BankTransaction earlier = deposit(amount, status);
+        BankTransaction earlier = savedDeposit(amount, status);
         when(repository.findByUserIdAndIdempotencyKey(RIYA, KEY)).thenReturn(Optional.of(earlier));
         return earlier;
     }
 
-    private BankTransaction deposit(String amount, TransactionStatus status) {
+    private BankTransaction savedDeposit(String amount, TransactionStatus status) {
         BankTransaction transaction = new BankTransaction();
         transaction.setType(TransactionType.DEPOSIT);
         transaction.setToAccount(ACCOUNT);

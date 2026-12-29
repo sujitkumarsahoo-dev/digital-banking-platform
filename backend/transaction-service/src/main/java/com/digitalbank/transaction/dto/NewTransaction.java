@@ -16,4 +16,8 @@ public record NewTransaction(
     public static NewTransaction deposit(Long userId, String key, String toAccount, BigDecimal amount) {
         return new NewTransaction(userId, key, TransactionType.DEPOSIT, null, toAccount, amount);
     }
+
+    public static NewTransaction withdrawal(Long userId, String key, String fromAccount, BigDecimal amount) {
+        return new NewTransaction(userId, key, TransactionType.WITHDRAWAL, fromAccount, null, amount);
+    }
 }

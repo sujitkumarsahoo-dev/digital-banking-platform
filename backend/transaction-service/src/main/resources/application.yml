@@ -28,6 +28,9 @@ app:
     deposit:
       per-transaction: 100000
       per-day: 200000
+    withdrawal:
+      per-transaction: 50000
+      per-day: 100000
     pan-threshold: 50000
 
 server:
