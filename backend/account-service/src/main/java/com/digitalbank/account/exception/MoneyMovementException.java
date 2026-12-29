@@ -1,6 +1,9 @@
 package com.digitalbank.account.exception;
 
+import com.digitalbank.account.util.Rupees;
 import org.springframework.http.HttpStatus;
+
+import java.math.BigDecimal;
 
 /** Every reason why money can't be moved. */
 public class MoneyMovementException extends ApiException {
@@ -30,8 +33,10 @@ public class MoneyMovementException extends ApiException {
         return new MoneyMovementException(HttpStatus.CONFLICT, "This account is closed.");
     }
 
-    public static MoneyMovementException insufficientBalance() {
-        return new MoneyMovementException(HttpStatus.CONFLICT, "Insufficient balance.");
+    /** available = what the customer can take out while keeping the minimum balance. */
+    public static MoneyMovementException insufficientBalance(BigDecimal available) {
+        return new MoneyMovementException(HttpStatus.CONFLICT,
+                "Insufficient balance. You can withdraw up to " + Rupees.format(available) + ".");
     }
 
     public static MoneyMovementException panRequired() {

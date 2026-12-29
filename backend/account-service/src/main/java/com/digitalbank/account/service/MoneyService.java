@@ -108,6 +108,7 @@ public class MoneyService {
                 .findFirst();
     }
 
+    /** The minimum balance must stay in the account. */
     private void checkCanSend(Account from, BigDecimal amount) {
         if (from == null) {
             return;
@@ -118,8 +119,11 @@ public class MoneyService {
         if (from.getStatus() == AccountStatus.CLOSED) {
             throw MoneyMovementException.closed();
         }
-        if (from.getBalance().compareTo(amount) < 0) {
-            throw MoneyMovementException.insufficientBalance();
+        BigDecimal available = from.getBalance()
+                .subtract(from.getAreaType().getMinimumBalance())
+                .max(BigDecimal.ZERO);
+        if (available.compareTo(amount) < 0) {
+            throw MoneyMovementException.insufficientBalance(available);
         }
     }
 
