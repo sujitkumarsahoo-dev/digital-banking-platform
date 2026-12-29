@@ -5,10 +5,25 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  security:
+    oauth2:
+      client:
+        registration:
+          account-service:              # the token we use when calling account-service
+            provider: auth-service
+            client-id: transaction-service
+            client-secret: ${TXN_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            scope: accounts.transfer
+        provider:
+          auth-service:
+            token-uri: http://localhost:8081/oauth2/token
 
 app:
   jwt:
     secret: ${JWT_SECRET}
+  account-service:
+    url: http://localhost:8082
   limits:                       # in rupees
     deposit:
       per-transaction: 100000
