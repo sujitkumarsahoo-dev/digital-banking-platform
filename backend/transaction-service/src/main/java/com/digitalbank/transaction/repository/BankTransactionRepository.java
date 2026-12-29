@@ -3,6 +3,8 @@ package com.digitalbank.transaction.repository;
 import com.digitalbank.transaction.entity.BankTransaction;
 import com.digitalbank.transaction.entity.TransactionStatus;
 import com.digitalbank.transaction.entity.TransactionType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +17,9 @@ import java.util.Optional;
 public interface BankTransactionRepository extends JpaRepository<BankTransaction, Long> {
 
     Optional<BankTransaction> findByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
+
+    /** Always with the user id, so nobody can read someone else's transaction. */
+    Optional<BankTransaction> findByReferenceAndUserId(String reference, Long userId);
 
     /**
      * Makes this customer's other requests wait until our database transaction ends.
@@ -32,4 +37,19 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
                           @Param("type") TransactionType type,
                           @Param("statuses") Collection<TransactionStatus> statuses,
                           @Param("since") Instant since);
+
+    /** An empty accountNumber means all accounts. "until" itself is not included. */
+    @Query("""
+            SELECT t FROM BankTransaction t
+            WHERE t.userId = :userId
+              AND t.type IN :types
+              AND (:accountNumber = '' OR t.fromAccount = :accountNumber OR t.toAccount = :accountNumber)
+              AND t.createdAt >= :from AND t.createdAt < :until
+            """)
+    Page<BankTransaction> search(@Param("userId") Long userId,
+                                 @Param("accountNumber") String accountNumber,
+                                 @Param("types") Collection<TransactionType> types,
+                                 @Param("from") Instant from,
+                                 @Param("until") Instant until,
+                                 Pageable pageable);
 }
