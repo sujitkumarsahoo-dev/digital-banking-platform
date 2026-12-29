@@ -1,0 +1,63 @@
+package com.digitalbank.transaction.entity;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+@Entity
+@Table(name = "transactions")
+@Getter
+@Setter
+public class BankTransaction {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, updatable = false, length = 30)
+    private String reference;
+
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private Long userId;
+
+    @Column(name = "idempotency_key", nullable = false, updatable = false, length = 64)
+    private String idempotencyKey;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false, length = 12)
+    private TransactionType type;
+
+    @Column(name = "from_account", updatable = false, length = 12)
+    private String fromAccount;
+
+    @Column(name = "to_account", updatable = false, length = 12)
+    private String toAccount;
+
+    @Column(nullable = false, updatable = false, precision = 15, scale = 2)
+    private BigDecimal amount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private TransactionStatus status;
+
+    @Column(name = "failure_reason")
+    private String failureReason;
+
+    @Column(name = "pan_required", nullable = false, updatable = false)
+    private boolean panRequired;
+
+    @Column(name = "from_balance_after", precision = 15, scale = 2)
+    private BigDecimal fromBalanceAfter;
+
+    @Column(name = "to_balance_after", precision = 15, scale = 2)
+    private BigDecimal toBalanceAfter;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+}

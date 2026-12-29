@@ -9,6 +9,11 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET}
+  limits:                       # in rupees
+    deposit:
+      per-transaction: 100000
+      per-day: 200000
+    pan-threshold: 50000
 
 server:
   port: 8083
