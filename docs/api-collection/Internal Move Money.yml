@@ -1,0 +1,41 @@
+info:
+  name: Internal Move Money
+  type: http
+  seq: 37
+
+http:
+  method: POST
+  url: http://localhost:8082/internal/accounts/movements
+  headers:
+    - name: X-User-Token
+      value: "{{accessToken}}"
+  body:
+    type: json
+    data: |-
+      // {
+      //   "idempotencyKey": "test-deposit-1",
+      //   "type": "DEPOSIT",
+      //   "toAccount": "500100000003",
+      //   "amount": 1000.00
+      // }
+
+      // { "idempotencyKey": "test-withdraw-1", "type": "WITHDRAWAL", "fromAccount": "500100000003", "amount": 300.00 }
+
+      // {
+      //   "idempotencyKey": "test-deposit-2",
+      //   "type": "DEPOSIT",
+      //   "toAccount": "500100000003",
+      //   "amount": 1000.00
+      // }
+
+      { "idempotencyKey": "test-withdraw-2", "type": "WITHDRAWAL", "fromAccount": "500100000003", "amount": 3030.00 }
+  auth:
+    type: bearer
+    token: "{{serviceToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

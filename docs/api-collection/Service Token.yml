@@ -21,6 +21,11 @@ http:
     username: transaction-service
     password: "{{txnClientSecret}}"
 
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("serviceToken", res.body.access_token);
+
 settings:
   encodeUrl: true
   timeout: 0
