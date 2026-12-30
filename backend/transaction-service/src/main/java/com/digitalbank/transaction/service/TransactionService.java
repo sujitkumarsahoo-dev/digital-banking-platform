@@ -24,8 +24,13 @@ public class TransactionService {
     private final TransactionRecorder recorder;
     private final AccountClient accountClient;
 
+    /** For deposits and withdrawals. */
     public BankTransaction run(NewTransaction request, String customerToken) {
-        StartedTransaction started = recorder.start(request);
+        return moveMoney(recorder.start(request), customerToken);
+    }
+
+    /** For every transaction that is already saved: moves the money and saves the result. */
+    public BankTransaction moveMoney(StartedTransaction started, String customerToken) {
         BankTransaction transaction = started.transaction();
 
         // Only the first request may move money. A repeated one just gets the current state.

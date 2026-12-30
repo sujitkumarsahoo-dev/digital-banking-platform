@@ -21,6 +21,14 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     /** Always with the user id, so nobody can read someone else's transaction. */
     Optional<BankTransaction> findByReferenceAndUserId(String reference, Long userId);
 
+    /** A transfer this customer received. They never see a failed or unfinished one. */
+    @Query("""
+            SELECT t FROM BankTransaction t
+            WHERE t.reference = :reference AND t.receiverUserId = :userId
+              AND t.status = com.digitalbank.transaction.entity.TransactionStatus.SUCCESS
+            """)
+    Optional<BankTransaction> findReceived(@Param("reference") String reference, @Param("userId") Long userId);
+
     /**
      * Makes this customer's other requests wait until our database transaction ends.
      * There may be no row to lock yet, so PostgreSQL locks the customer's number instead.
@@ -48,10 +56,12 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
                                    @Param("statuses") Collection<TransactionStatus> statuses,
                                    @Param("since") Instant since);
 
-    /** An empty accountNumber means all accounts. "until" itself is not included. */
+    /** What the customer did, and what they received. An empty accountNumber means all accounts. */
     @Query("""
             SELECT t FROM BankTransaction t
-            WHERE t.userId = :userId
+            WHERE (t.userId = :userId
+                   OR (t.receiverUserId = :userId
+                       AND t.status = com.digitalbank.transaction.entity.TransactionStatus.SUCCESS))
               AND t.type IN :types
               AND (:accountNumber = '' OR t.fromAccount = :accountNumber OR t.toAccount = :accountNumber)
               AND t.createdAt >= :from AND t.createdAt < :until

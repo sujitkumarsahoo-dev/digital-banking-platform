@@ -57,15 +57,19 @@ public class HistoryService {
         Page<BankTransaction> found = repository.search(userId, accountNumber, types,
                 startOf(from), startOf(to.plusDays(1)), PageRequest.of(safePage, PAGE_SIZE, NEWEST_FIRST));
 
-        return new PageResponse<>(found.getContent().stream().map(HistoryItem::from).toList(),
+        return new PageResponse<>(
+                found.getContent().stream()
+                        .map(transaction -> HistoryItem.from(transaction, userId, accountNumber))
+                        .toList(),
                 safePage, PAGE_SIZE, found.getTotalElements(), found.getTotalPages());
     }
 
-    /** Someone else's transaction looks exactly like "not found". */
+    /** One the customer made, or one they received. Anyone else's looks exactly like "not found". */
     @Transactional(readOnly = true)
     public TransactionResponse getMine(Long userId, String reference) {
         return repository.findByReferenceAndUserId(reference, userId)
                 .map(TransactionResponse::from)
+                .or(() -> repository.findReceived(reference, userId).map(TransactionResponse::received))
                 .orElseThrow(TransactionNotFoundException::new);
     }
 

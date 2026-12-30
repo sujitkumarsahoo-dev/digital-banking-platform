@@ -20,4 +20,10 @@ public class OtpClient {
         caller.send(authRestClient, "auth-service", "/internal/otp/send",
                 customerToken, Map.of("purpose", PURPOSE, "context", reference));
     }
+
+    /** Throws a RequestRefusedException when the code is wrong, expired, used, or made for another transfer. */
+    public void checkTransferCode(String customerToken, String reference, String code) {
+        caller.send(authRestClient, "auth-service", "/internal/otp/verify",
+                customerToken, Map.of("purpose", PURPOSE, "context", reference, "code", code));
+    }
 }

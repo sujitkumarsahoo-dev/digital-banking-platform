@@ -37,11 +37,14 @@ import static org.mockito.Mockito.when;
 class TransferStartServiceTest {
 
     private static final Long RIYA = 3L;
+    private static final Long AMIT = 2L;
     private static final String TOKEN = "customer-token";
     private static final BigDecimal AMOUNT = new BigDecimal("500");
     private static final StartTransferRequest REQUEST =
             new StartTransferRequest("500100000003", "500100000001", AMOUNT);
     private static final TransferCheck CHECK = new TransferCheck("500100000003", "500100000001", AMOUNT);
+    private static final TransferCheckAnswer NEW_RECEIVER =
+            new TransferCheckAnswer("A*** P****", false, AMIT, "R*** S*****");
     private static final Clock CLOCK =
             Clock.fixed(Instant.parse("2026-12-30T08:00:00Z"), ZoneId.of("Asia/Kolkata"));
 
@@ -61,16 +64,19 @@ class TransferStartServiceTest {
 
     @Test
     void goodTransfer_isSavedAndTheCodeIsTiedToIt() {
-        when(transferCheckClient.check(TOKEN, CHECK)).thenReturn(new TransferCheckAnswer("A*** P****", false));
+        when(transferCheckClient.check(TOKEN, CHECK)).thenReturn(NEW_RECEIVER);
         when(repository.save(any(TransferRequest.class))).thenAnswer(call -> call.getArgument(0));
 
         StartTransferResponse response = service.start(RIYA, TOKEN, REQUEST);
 
-        ArgumentCaptor<TransferRequest> saved = ArgumentCaptor.forClass(TransferRequest.class);
-        verify(repository).save(saved.capture());
-        assertThat(saved.getValue().getStatus()).isEqualTo(TransferRequestStatus.WAITING);
-        assertThat(saved.getValue().isTrusted()).isFalse();
-        assertThat(saved.getValue().getExpiresAt()).isEqualTo(Instant.parse("2026-12-30T08:05:00Z"));
+        ArgumentCaptor<TransferRequest> captor = ArgumentCaptor.forClass(TransferRequest.class);
+        verify(repository).save(captor.capture());
+        TransferRequest saved = captor.getValue();
+        assertThat(saved.getStatus()).isEqualTo(TransferRequestStatus.WAITING);
+        assertThat(saved.isTrusted()).isFalse();
+        assertThat(saved.getReceiverUserId()).isEqualTo(AMIT);
+        assertThat(saved.getSenderName()).isEqualTo("R*** S*****");
+        assertThat(saved.getExpiresAt()).isEqualTo(Instant.parse("2026-12-30T08:05:00Z"));
 
         assertThat(response.receiverName()).isEqualTo("A*** P****");
         assertThat(response.reference()).startsWith("TXN20261230");
@@ -80,7 +86,7 @@ class TransferStartServiceTest {
 
     @Test
     void overTheLimit_sendsNoCode() {
-        when(transferCheckClient.check(TOKEN, CHECK)).thenReturn(new TransferCheckAnswer("A*** P****", false));
+        when(transferCheckClient.check(TOKEN, CHECK)).thenReturn(NEW_RECEIVER);
         doThrow(new LimitExceededException("too much")).when(limits).check(RIYA, AMOUNT, false);
 
         assertThatThrownBy(() -> service.start(RIYA, TOKEN, REQUEST)).isInstanceOf(LimitExceededException.class);

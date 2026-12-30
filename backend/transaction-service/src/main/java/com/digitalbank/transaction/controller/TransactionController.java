@@ -4,12 +4,10 @@ import com.digitalbank.transaction.dto.DepositRequest;
 import com.digitalbank.transaction.dto.NewTransaction;
 import com.digitalbank.transaction.dto.TransactionResponse;
 import com.digitalbank.transaction.dto.WithdrawRequest;
-import com.digitalbank.transaction.entity.BankTransaction;
 import com.digitalbank.transaction.exception.InvalidIdempotencyKeyException;
 import com.digitalbank.transaction.service.TransactionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -52,8 +50,7 @@ public class TransactionController {
     // ---------- private helpers ----------
 
     private ResponseEntity<TransactionResponse> run(Jwt jwt, NewTransaction request) {
-        BankTransaction result = transactionService.run(request, jwt.getTokenValue());
-        return ResponseEntity.status(httpStatus(result)).body(TransactionResponse.from(result));
+        return TransactionReply.of(transactionService.run(request, jwt.getTokenValue()));
     }
 
     private Long userId(Jwt jwt) {
@@ -65,13 +62,5 @@ public class TransactionController {
             throw new InvalidIdempotencyKeyException();
         }
         return key;
-    }
-
-    private HttpStatus httpStatus(BankTransaction transaction) {
-        return switch (transaction.getStatus()) {
-            case SUCCESS -> HttpStatus.OK;
-            case PENDING -> HttpStatus.ACCEPTED;
-            case FAILED -> HttpStatus.CONFLICT;
-        };
     }
 }

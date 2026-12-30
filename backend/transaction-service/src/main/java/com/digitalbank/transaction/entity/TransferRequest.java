@@ -23,11 +23,17 @@ public class TransferRequest {
     @Column(name = "user_id", nullable = false, updatable = false)
     private Long userId;
 
+    @Column(name = "receiver_user_id", updatable = false)
+    private Long receiverUserId;
+
     @Column(name = "from_account", nullable = false, updatable = false, length = 12)
     private String fromAccount;
 
     @Column(name = "to_account", nullable = false, updatable = false, length = 12)
     private String toAccount;
+
+    @Column(name = "sender_name", updatable = false, length = 160)
+    private String senderName;
 
     @Column(name = "receiver_name", nullable = false, updatable = false, length = 160)
     private String receiverName;

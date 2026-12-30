@@ -20,8 +20,13 @@ public class BankTransaction {
     @Column(nullable = false, unique = true, updatable = false, length = 30)
     private String reference;
 
+    /** The customer who asked for it. For a transfer, this is the sender. */
     @Column(name = "user_id", nullable = false, updatable = false)
     private Long userId;
+
+    /** Only for transfers. */
+    @Column(name = "receiver_user_id", updatable = false)
+    private Long receiverUserId;
 
     @Column(name = "idempotency_key", nullable = false, updatable = false, length = 64)
     private String idempotencyKey;
@@ -35,6 +40,10 @@ public class BankTransaction {
 
     @Column(name = "to_account", updatable = false, length = 12)
     private String toAccount;
+
+    /** Only for transfers, partly hidden. */
+    @Column(name = "sender_name", updatable = false, length = 160)
+    private String senderName;
 
     /** Only for transfers, partly hidden. */
     @Column(name = "receiver_name", updatable = false, length = 160)

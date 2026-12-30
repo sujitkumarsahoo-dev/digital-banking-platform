@@ -45,8 +45,10 @@ public class TransferStartService {
         TransferRequest transfer = new TransferRequest();
         transfer.setReference(References.next(clock));
         transfer.setUserId(userId);
+        transfer.setReceiverUserId(check.receiverUserId());
         transfer.setFromAccount(request.fromAccount());
         transfer.setToAccount(request.toAccount());
+        transfer.setSenderName(check.senderName());
         transfer.setReceiverName(check.receiverName());
         transfer.setAmount(request.amount());
         transfer.setTrusted(check.trusted());

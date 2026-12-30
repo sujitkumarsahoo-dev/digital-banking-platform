@@ -19,6 +19,7 @@ public record TransactionResponse(
         String message,
         Instant createdAt
 ) {
+    /** For the customer who asked for it. */
     public static TransactionResponse from(BankTransaction transaction) {
         boolean deposit = transaction.getType() == TransactionType.DEPOSIT;
         return new TransactionResponse(
@@ -28,15 +29,31 @@ public record TransactionResponse(
                 transaction.getAmount(),
                 transaction.getStatus(),
                 deposit ? transaction.getToBalanceAfter() : transaction.getFromBalanceAfter(),
-                message(transaction, deposit),
+                message(transaction),
                 transaction.getCreatedAt());
     }
 
-    private static String message(BankTransaction transaction, boolean deposit) {
+    /** For the receiver of a transfer: never the sender's account number or balance. */
+    public static TransactionResponse received(BankTransaction transaction) {
+        return new TransactionResponse(
+                transaction.getReference(),
+                transaction.getType(),
+                transaction.getToAccount(),
+                transaction.getAmount(),
+                transaction.getStatus(),
+                transaction.getToBalanceAfter(),
+                Rupees.format(transaction.getAmount()) + " was received from " + transaction.getSenderName() + ".",
+                transaction.getCreatedAt());
+    }
+
+    private static String message(BankTransaction transaction) {
         return switch (transaction.getStatus()) {
-            case SUCCESS -> Rupees.format(transaction.getAmount())
-                    + (deposit ? " was added to your account." : " was withdrawn from your account.");
-            case PENDING -> "Your " + (deposit ? "deposit" : "withdrawal")
+            case SUCCESS -> Rupees.format(transaction.getAmount()) + switch (transaction.getType()) {
+                case DEPOSIT -> " was added to your account.";
+                case WITHDRAWAL -> " was withdrawn from your account.";
+                case TRANSFER -> " was sent to " + transaction.getReceiverName() + ".";
+            };
+            case PENDING -> "Your " + transaction.getType().name().toLowerCase()
                     + " is being processed. Please check again in a few minutes.";
             case FAILED -> transaction.getFailureReason();
         };
