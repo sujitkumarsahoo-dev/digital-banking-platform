@@ -12,6 +12,8 @@ public interface BeneficiaryRepository extends JpaRepository<Beneficiary, Long> 
 
     boolean existsByUserIdAndAccountNumber(Long userId, String accountNumber);
 
+    Optional<Beneficiary> findByUserIdAndAccountNumber(Long userId, String accountNumber);
+
     /** Always with the user id, so nobody can touch someone else's payee. */
     Optional<Beneficiary> findByIdAndUserId(Long id, Long userId);
 }

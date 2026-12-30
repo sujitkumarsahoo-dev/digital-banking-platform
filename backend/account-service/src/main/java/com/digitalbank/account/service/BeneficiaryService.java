@@ -93,7 +93,7 @@ public class BeneficiaryService {
         return receiver;
     }
 
-    private String maskedNameOf(Account account) {
+    String maskedNameOf(Account account) {
         return kycRepository.findByUserIdInAndStatus(List.of(account.getUserId()), KycStatus.APPROVED).stream()
                 .map(KycApplication::getCustomerName)
                 .filter(Objects::nonNull)

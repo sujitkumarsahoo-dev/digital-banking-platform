@@ -108,22 +108,10 @@ public class MoneyService {
                 .findFirst();
     }
 
-    /** The minimum balance must stay in the account. */
     private void checkCanSend(Account from, BigDecimal amount) {
-        if (from == null) {
-            return;
-        }
-        if (from.getStatus() == AccountStatus.FROZEN) {
-            throw MoneyMovementException.frozen();
-        }
-        if (from.getStatus() == AccountStatus.CLOSED) {
-            throw MoneyMovementException.closed();
-        }
-        BigDecimal available = from.getBalance()
-                .subtract(from.getAreaType().getMinimumBalance())
-                .max(BigDecimal.ZERO);
-        if (available.compareTo(amount) < 0) {
-            throw MoneyMovementException.insufficientBalance(available);
+        if (from != null) {
+            SendingRules.checkStatus(from);
+            SendingRules.checkBalance(from, amount);
         }
     }
 
