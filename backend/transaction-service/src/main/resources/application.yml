@@ -15,6 +15,12 @@ spring:
             client-secret: ${TXN_CLIENT_SECRET}
             authorization-grant-type: client_credentials
             scope: accounts.transfer
+          auth-service:                 # the token we use when asking auth-service for OTPs
+            provider: auth-service
+            client-id: transaction-service
+            client-secret: ${TXN_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            scope: otp.manage
         provider:
           auth-service:
             token-uri: http://localhost:8081/oauth2/token
@@ -24,6 +30,10 @@ app:
     secret: ${JWT_SECRET}
   account-service:
     url: http://localhost:8082
+  auth-service:
+    url: http://localhost:8081
+    connect-timeout: 2s
+    read-timeout: 10s
   limits:                       # in rupees
     deposit:
       per-transaction: 100000
@@ -32,6 +42,11 @@ app:
       per-transaction: 50000
       per-day: 100000
     pan-threshold: 50000
+  transfer:                     # in rupees
+    per-transaction: 50000
+    per-day: 100000
+    new-receiver-per-day: 10000 # typed account numbers, and payees saved less than 30 minutes ago
+    code-valid-minutes: 5
 
 server:
   port: 8083

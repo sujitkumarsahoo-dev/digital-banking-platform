@@ -36,6 +36,14 @@ public class BankTransaction {
     @Column(name = "to_account", updatable = false, length = 12)
     private String toAccount;
 
+    /** Only for transfers, partly hidden. */
+    @Column(name = "receiver_name", updatable = false, length = 160)
+    private String receiverName;
+
+    /** Only for transfers: true = counted in the small daily limit for new receivers. */
+    @Column(name = "new_receiver", nullable = false, updatable = false)
+    private boolean newReceiver;
+
     @Column(nullable = false, updatable = false, precision = 15, scale = 2)
     private BigDecimal amount;
 

@@ -38,6 +38,16 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
                           @Param("statuses") Collection<TransactionStatus> statuses,
                           @Param("since") Instant since);
 
+    /** Only transfers to typed account numbers and to payees that were saved very recently. */
+    @Query("""
+            SELECT COALESCE(SUM(t.amount), 0) FROM BankTransaction t
+            WHERE t.userId = :userId AND t.newReceiver = true
+              AND t.status IN :statuses AND t.createdAt >= :since
+            """)
+    BigDecimal totalToNewReceivers(@Param("userId") Long userId,
+                                   @Param("statuses") Collection<TransactionStatus> statuses,
+                                   @Param("since") Instant since);
+
     /** An empty accountNumber means all accounts. "until" itself is not included. */
     @Query("""
             SELECT t FROM BankTransaction t
