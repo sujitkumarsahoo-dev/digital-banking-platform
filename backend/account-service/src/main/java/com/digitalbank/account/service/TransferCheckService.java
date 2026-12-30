@@ -45,7 +45,11 @@ public class TransferCheckService {
                 .orElseThrow(MoneyMovementException::receiverNotFound);
         SendingRules.checkBalance(from, request.amount());
 
-        return new TransferCheckResult(beneficiaryService.maskedNameOf(receiver), isTrusted(userId, receiver));
+        return new TransferCheckResult(
+                beneficiaryService.maskedNameOf(receiver),
+                isTrusted(userId, receiver),
+                receiver.getUserId(),
+                beneficiaryService.maskedNameOf(from));
     }
 
     /** The full limit opens some time after a payee was saved, so a thief can't use a new one at once. */

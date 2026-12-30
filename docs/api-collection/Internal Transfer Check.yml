@@ -11,7 +11,11 @@ http:
       value: "{{accessToken}}"
   body:
     type: json
-    data: '{ "fromAccount": "500100000003", "toAccount": "500100000001", "amount": 99999 }'
+    data: |-
+      // { "fromAccount": "500100000003", "toAccount": "500100000001", "amount": 99999 }
+
+
+      { "fromAccount": "500100000003", "toAccount": "500100000001", "amount": 500 }
   auth:
     type: bearer
     token: "{{serviceToken}}"

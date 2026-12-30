@@ -39,11 +39,11 @@ class InternalTransferControllerTest {
     @MockitoBean CustomerTokenReader customerTokenReader;
 
     @Test
-    void ourService_getsTheNameAndTheTrust() throws Exception {
+    void ourService_getsBothPeopleAndTheTrust() throws Exception {
         when(customerTokenReader.customerId("customer-token")).thenReturn(3L);
         when(transferCheckService.check(3L,
                 new TransferCheckRequest("500100000003", "500100000001", new BigDecimal("500.55"))))
-                .thenReturn(new TransferCheckResult("A*** P****", true));
+                .thenReturn(new TransferCheckResult("A*** P****", true, 2L, "R*** S*****"));
 
         mockMvc.perform(post(URL)
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_accounts.transfer")))
@@ -51,7 +51,9 @@ class InternalTransferControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.receiverName").value("A*** P****"))
-                .andExpect(jsonPath("$.trusted").value(true));
+                .andExpect(jsonPath("$.trusted").value(true))
+                .andExpect(jsonPath("$.receiverUserId").value(2))
+                .andExpect(jsonPath("$.senderName").value("R*** S*****"));
     }
 
     @Test
