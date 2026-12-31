@@ -10,7 +10,7 @@ http:
     type: json
     data: |-
       {
-        "identifier": "8877003344",//Mail or Phone Number
+        "identifier": "8899001122",//Mail or Phone Number
         "password": "Test@1234"
       }
       // {

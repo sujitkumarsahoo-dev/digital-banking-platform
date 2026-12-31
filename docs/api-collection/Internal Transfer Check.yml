@@ -1,0 +1,28 @@
+info:
+  name: Internal Transfer Check
+  type: http
+  seq: 48
+
+http:
+  method: POST
+  url: http://localhost:8082/internal/accounts/transfer-check
+  headers:
+    - name: X-User-Token
+      value: "{{accessToken}}"
+  body:
+    type: json
+    data: |-
+      // { "fromAccount": "500100000003", "toAccount": "500100000001", "amount": 99999 }
+
+
+      { "fromAccount": "500100000003", "toAccount": "500100000001", "amount": 500 }
+  auth:
+    type: bearer
+    token: "{{serviceToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

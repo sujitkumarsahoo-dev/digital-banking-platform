@@ -28,6 +28,10 @@ public class OtpCode {
     @Column(nullable = false, length = 20)
     private OtpPurpose purpose;
 
+    /** What this code approves, such as a payee's account number. */
+    @Column(length = 100)
+    private String context;
+
     @Column(name = "code_hash", nullable = false, length = 100)
     private String codeHash;
 

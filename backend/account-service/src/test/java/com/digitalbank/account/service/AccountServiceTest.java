@@ -5,13 +5,16 @@ import com.digitalbank.account.dto.OpenAccountRequest;
 import com.digitalbank.account.entity.Account;
 import com.digitalbank.account.entity.AccountStatus;
 import com.digitalbank.account.entity.AccountType;
+import com.digitalbank.account.entity.AreaType;
 import com.digitalbank.account.entity.KycApplication;
 import com.digitalbank.account.entity.KycStatus;
+import com.digitalbank.account.entity.PincodeArea;
 import com.digitalbank.account.exception.AccountAlreadyExistsException;
 import com.digitalbank.account.exception.AccountNotFoundException;
 import com.digitalbank.account.exception.KycNotApprovedException;
 import com.digitalbank.account.repository.AccountRepository;
 import com.digitalbank.account.repository.KycApplicationRepository;
+import com.digitalbank.account.repository.PincodeAreaRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -33,34 +36,50 @@ import static org.mockito.Mockito.when;
 class AccountServiceTest {
 
     private static final Long USER_ID = 2L;
+    private static final String PINCODE = "560001";
 
     @Mock AccountRepository accountRepository;
     @Mock KycApplicationRepository kycRepository;
+    @Mock PincodeAreaRepository pincodeRepository;
 
     @InjectMocks AccountService accountService;
-
-    private void kycWithStatus(KycStatus status) {
-        KycApplication kyc = new KycApplication();
-        kyc.setUserId(USER_ID);
-        kyc.setStatus(status);
-        when(kycRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(kyc));
-    }
 
     @Test
     void open_withApprovedKyc_createsActiveAccountWithZeroBalance() {
         kycWithStatus(KycStatus.APPROVED);
-        when(accountRepository.existsByUserIdAndType(USER_ID, AccountType.SAVINGS)).thenReturn(false);
-        when(accountRepository.nextAccountSequence()).thenReturn(7L);
-        when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+        accountCanBeSaved();
 
         AccountResponse response = accountService.open(USER_ID, new OpenAccountRequest(AccountType.SAVINGS));
 
-        ArgumentCaptor<Account> saved = ArgumentCaptor.forClass(Account.class);
-        verify(accountRepository).save(saved.capture());
-        assertThat(saved.getValue().getAccountNumber()).isEqualTo("500100000007").hasSize(12);
-        assertThat(saved.getValue().getUserId()).isEqualTo(USER_ID);
-        assertThat(saved.getValue().getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        Account saved = savedAccount();
+        assertThat(saved.getAccountNumber()).isEqualTo("500100000007").hasSize(12);
+        assertThat(saved.getUserId()).isEqualTo(USER_ID);
+        assertThat(saved.getStatus()).isEqualTo(AccountStatus.ACTIVE);
         assertThat(response.balance()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void open_takesTheAreaFromTheKycPincode() {
+        kycWithStatus(KycStatus.APPROVED);
+        accountCanBeSaved();
+        PincodeArea bengaluru = new PincodeArea();
+        bengaluru.setAreaType(AreaType.URBAN);
+        when(pincodeRepository.findById(PINCODE)).thenReturn(Optional.of(bengaluru));
+
+        accountService.open(USER_ID, new OpenAccountRequest(AccountType.SAVINGS));
+
+        assertThat(savedAccount().getAreaType()).isEqualTo(AreaType.URBAN);
+    }
+
+    @Test
+    void open_withAnUnknownPincode_usesTheLowerMinimumBalance() {
+        kycWithStatus(KycStatus.APPROVED);
+        accountCanBeSaved();
+        when(pincodeRepository.findById(PINCODE)).thenReturn(Optional.empty());
+
+        accountService.open(USER_ID, new OpenAccountRequest(AccountType.SAVINGS));
+
+        assertThat(savedAccount().getAreaType()).isEqualTo(AreaType.RURAL);
     }
 
     @Test
@@ -105,5 +124,27 @@ class AccountServiceTest {
 
         assertThatThrownBy(() -> accountService.getMine(USER_ID, "500100000001"))
                 .isInstanceOf(AccountNotFoundException.class);
+    }
+
+    // ---------- helpers ----------
+
+    private void kycWithStatus(KycStatus status) {
+        KycApplication kyc = new KycApplication();
+        kyc.setUserId(USER_ID);
+        kyc.setStatus(status);
+        kyc.setPincode(PINCODE);
+        when(kycRepository.findFirstByUserIdOrderByCreatedAtDesc(USER_ID)).thenReturn(Optional.of(kyc));
+    }
+
+    private void accountCanBeSaved() {
+        when(accountRepository.existsByUserIdAndType(USER_ID, AccountType.SAVINGS)).thenReturn(false);
+        when(accountRepository.nextAccountSequence()).thenReturn(7L);
+        when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    private Account savedAccount() {
+        ArgumentCaptor<Account> saved = ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository).save(saved.capture());
+        return saved.getValue();
     }
 }

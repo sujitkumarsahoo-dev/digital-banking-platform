@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: transaction-service
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  mail:
+    properties:                   # in milliseconds, so a slow mail server can't stop the repair job
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  security:
+    oauth2:
+      client:
+        registration:
+          account-service:              # the token we use when calling account-service
+            provider: auth-service
+            client-id: transaction-service
+            client-secret: ${TXN_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            scope: accounts.transfer
+          auth-service:                 # the token we use when asking auth-service for OTPs
+            provider: auth-service
+            client-id: transaction-service
+            client-secret: ${TXN_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            scope: otp.manage
+        provider:
+          auth-service:
+            token-uri: http://localhost:8081/oauth2/token
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  account-service:
+    url: http://localhost:8082
+    connect-timeout: 2s
+    read-timeout: 15s
+  auth-service:
+    url: http://localhost:8081
+    connect-timeout: 2s
+    read-timeout: 10s
+  mail:
+    from: no-reply@digitalbank.local
+  pending:
+    check-every: PT30S          # 30 seconds
+  limits:                       # in rupees
+    deposit:
+      per-transaction: 100000
+      per-day: 200000
+    withdrawal:
+      per-transaction: 50000
+      per-day: 100000
+    pan-threshold: 50000
+  transfer:                     # in rupees
+    per-transaction: 50000
+    per-day: 100000
+    new-receiver-per-day: 10000 # typed account numbers, and payees saved less than 30 minutes ago
+    code-valid-minutes: 5
+
+management:
+  health:
+    mail:
+      enabled: false              # the bank still works when the mail server is down
+
+server:
+  port: 8083

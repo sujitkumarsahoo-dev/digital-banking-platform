@@ -36,6 +36,11 @@ public class Account {
     @Column(nullable = false, length = 10)
     private AccountStatus status;
 
+    /** Decides the minimum balance. RURAL, the lower one, when we don't know the pincode. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "area_type", nullable = false, length = 5)
+    private AreaType areaType = AreaType.RURAL;
+
     @Version
     private long version;
 

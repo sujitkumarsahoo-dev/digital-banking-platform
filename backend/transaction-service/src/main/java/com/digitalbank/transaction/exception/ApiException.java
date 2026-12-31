@@ -1,0 +1,16 @@
+package com.digitalbank.transaction.exception;
+
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+/** An error that already knows its HTTP status. */
+@Getter
+public abstract class ApiException extends RuntimeException {
+
+    private final HttpStatus status;
+
+    protected ApiException(HttpStatus status, String message) {
+        super(message);
+        this.status = status;
+    }
+}

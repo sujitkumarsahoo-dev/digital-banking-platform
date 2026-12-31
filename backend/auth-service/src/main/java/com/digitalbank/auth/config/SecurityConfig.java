@@ -22,7 +22,8 @@ public class SecurityConfig {
             "/api/v1/auth/register/verify-mobile",
             "/api/v1/auth/logout",
             "/api/v1/auth/unlock",
-            "/api/v1/auth/otp/**"
+            "/api/v1/auth/otp/**",
+            "/oauth2/token"            // checks the client id and secret itself
     };
 
     /** Swagger UI and the OpenAPI description (local/SIT; turn off in production). */
@@ -41,6 +42,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINTS).permitAll()
                         .requestMatchers(API_DOCS).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
+                        .requestMatchers("/internal/otp/**").hasAuthority("SCOPE_otp.manage")
+                        .requestMatchers("/internal/**").denyAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
