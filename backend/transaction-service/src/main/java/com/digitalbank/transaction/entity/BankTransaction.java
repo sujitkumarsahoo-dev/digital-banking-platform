@@ -72,6 +72,14 @@ public class BankTransaction {
     @Column(name = "to_balance_after", precision = 15, scale = 2)
     private BigDecimal toBalanceAfter;
 
+    /** From this moment on, account-service refuses to move the money. */
+    @Column(nullable = false, updatable = false)
+    private Instant deadline;
+
+    /** From the customer's token. Used only when the result comes later, and never shown in an answer. */
+    @Column(name = "customer_email", updatable = false)
+    private String customerEmail;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

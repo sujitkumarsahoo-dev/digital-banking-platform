@@ -38,6 +38,9 @@ public class TransferConfirmService {
             return done.get();
         }
 
+        // Checked before the code is used up, so the same code still works when the other one is finished.
+        PendingRules.requireNonePending(transactions, userId, clock);
+
         try {
             otpClient.checkTransferCode(customerToken, reference, request.code());
         } catch (RequestRefusedException refused) {

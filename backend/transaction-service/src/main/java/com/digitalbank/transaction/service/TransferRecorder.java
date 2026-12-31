@@ -73,6 +73,8 @@ public class TransferRecorder {
         transaction.setReceiverName(request.getReceiverName());
         transaction.setNewReceiver(!request.isTrusted());
         transaction.setAmount(request.getAmount());
+        transaction.setCustomerEmail(LoggedInCustomer.email());
+        transaction.setDeadline(PendingRules.deadline(now));
         transaction.setCreatedAt(now);
         transaction.setUpdatedAt(now);
         return transaction;

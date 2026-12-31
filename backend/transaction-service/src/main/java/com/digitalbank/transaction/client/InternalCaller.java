@@ -49,7 +49,9 @@ public class InternalCaller {
                     .uri(path)
                     .headers(headers -> {
                         headers.setBearerAuth(serviceToken);
-                        headers.set("X-User-Token", customerToken);
+                        if (customerToken != null) {              // the repair job has no customer
+                            headers.set("X-User-Token", customerToken);
+                        }
                     })
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)

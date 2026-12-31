@@ -2,6 +2,8 @@ package com.digitalbank.account.controller;
 
 import com.digitalbank.account.config.SecurityConfig;
 import com.digitalbank.account.dto.MoneyCommand;
+import com.digitalbank.account.dto.MovementLookup;
+import com.digitalbank.account.dto.MovementOutcome;
 import com.digitalbank.account.service.CustomerTokenReader;
 import com.digitalbank.account.service.MoneyService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -28,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Uses real signed tokens, so it also tests how SecurityConfig reads roles and scopes. */
@@ -39,14 +42,21 @@ class InternalMoneyControllerTest {
     static final String SECRET = "test-secret-that-is-definitely-longer-than-32-bytes";
 
     private static final String URL = "/internal/accounts/movements";
+    private static final Instant DEADLINE = Instant.parse("2026-12-31T08:05:00Z");
     private static final String DEPOSIT = """
-            { "idempotencyKey": "key-1", "type": "DEPOSIT", "toAccount": "500100000001", "amount": 500.55 }
+            { "idempotencyKey": "key-1", "type": "DEPOSIT", "toAccount": "500100000001", "amount": 500.55,
+              "deadline": "2026-12-31T08:05:00Z" }
+            """;
+    private static final String LOOKUP = """
+            { "idempotencyKey": "key-1", "deadline": "2026-12-31T08:05:00Z", "toAccount": "500100000001" }
             """;
 
     @Autowired MockMvc mockMvc;
 
     @MockitoBean MoneyService moneyService;
     @MockitoBean CustomerTokenReader customerTokenReader;
+
+    // ---------- moving ----------
 
     @Test
     void rightScope_movesMoneyForTheCustomerInTheToken() throws Exception {
@@ -58,8 +68,9 @@ class InternalMoneyControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(DEPOSIT))
                 .andExpect(status().isOk());
 
-        verify(moneyService).move(
-                MoneyCommand.deposit("key-1", 3L, "500100000001", new BigDecimal("500.55")));
+        verify(moneyService).move(MoneyCommand
+                .deposit("key-1", 3L, "500100000001", new BigDecimal("500.55"))
+                .withDeadline(DEADLINE));
     }
 
     @Test
@@ -90,7 +101,8 @@ class InternalMoneyControllerTest {
     @Test
     void withdrawalWithAReceiver_returns400() throws Exception {
         String body = """
-                { "idempotencyKey": "key-1", "type": "WITHDRAWAL", "toAccount": "500100000001", "amount": 500 }
+                { "idempotencyKey": "key-1", "type": "WITHDRAWAL", "toAccount": "500100000001", "amount": 500,
+                  "deadline": "2026-12-31T08:05:00Z" }
                 """;
 
         mockMvc.perform(post(URL)
@@ -99,6 +111,45 @@ class InternalMoneyControllerTest {
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(moneyService);
     }
+
+    @Test
+    void noDeadline_returns400() throws Exception {
+        String body = """
+                { "idempotencyKey": "key-1", "type": "DEPOSIT", "toAccount": "500100000001", "amount": 500 }
+                """;
+
+        mockMvc.perform(post(URL)
+                        .header("Authorization", bearer("transaction-service", "scope", "accounts.transfer"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(moneyService);
+    }
+
+    // ---------- outcome ----------
+
+    @Test
+    void outcome_needsNoCustomerToken() throws Exception {
+        when(moneyService.outcome(new MovementLookup("key-1", DEADLINE, null, "500100000001")))
+                .thenReturn(MovementOutcome.notMoved(true));
+
+        mockMvc.perform(post(URL + "/outcome")
+                        .header("Authorization", bearer("transaction-service", "scope", "accounts.transfer"))
+                        .contentType(MediaType.APPLICATION_JSON).content(LOOKUP))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("NOT_MOVED"));
+        verifyNoInteractions(customerTokenReader);
+    }
+
+    @Test
+    void outcome_isNotForCustomers() throws Exception {
+        mockMvc.perform(post(URL + "/outcome")
+                        .header("Authorization", bearer("3", "role", "CUSTOMER"))
+                        .contentType(MediaType.APPLICATION_JSON).content(LOOKUP))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(moneyService);
+    }
+
+    // ---------- helpers ----------
 
     private String bearer(String subject, String claim, String value) {
         SecretKey key = new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");

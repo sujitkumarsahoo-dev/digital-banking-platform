@@ -44,6 +44,11 @@ public class MoneyMovementException extends ApiException {
                 "PAN is required for deposits above ₹50,000. Please update your KYC.");
     }
 
+    public static MoneyMovementException tooLate() {
+        return new MoneyMovementException(HttpStatus.CONFLICT,
+                "This took too long, so it was cancelled. No money has moved. You can try again.");
+    }
+
     public static MoneyMovementException keyReused() {
         return new MoneyMovementException(HttpStatus.CONFLICT,
                 "This idempotency key was already used for a different request.");

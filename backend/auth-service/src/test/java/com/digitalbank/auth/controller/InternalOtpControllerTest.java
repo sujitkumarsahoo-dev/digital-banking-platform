@@ -91,3 +91,4 @@ class InternalOtpControllerTest {
         return jwt().authorities(new SimpleGrantedAuthority("SCOPE_" + scope));
     }
 }
+

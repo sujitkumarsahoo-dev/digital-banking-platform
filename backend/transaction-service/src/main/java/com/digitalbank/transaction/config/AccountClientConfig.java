@@ -30,13 +30,16 @@ public class AccountClientConfig {
 
     /** With time limits, so a slow account-service can never make our customers wait forever. */
     @Bean
-    public RestClient accountRestClient(@Value("${app.account-service.url}") String url) {
+    public RestClient accountRestClient(
+            @Value("${app.account-service.url}") String url,
+            @Value("${app.account-service.connect-timeout}") Duration connectTimeout,
+            @Value("${app.account-service.read-timeout}") Duration readTimeout) {
         HttpClient http = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(Duration.ofSeconds(2))
+                .connectTimeout(connectTimeout)
                 .build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
-        factory.setReadTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(readTimeout);
         return RestClient.builder().baseUrl(url).requestFactory(factory).build();
     }
 }

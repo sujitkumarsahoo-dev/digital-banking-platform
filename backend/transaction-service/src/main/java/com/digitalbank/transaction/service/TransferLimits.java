@@ -27,8 +27,9 @@ public class TransferLimits {
     private final TransferProperties limits;
     private final Clock clock;
 
-    /** Throws a LimitExceededException with a message for the customer. */
+    /** Throws an exception with a message for the customer. */
     public void check(Long userId, BigDecimal amount, boolean trustedReceiver) {
+        PendingRules.requireNonePending(repository, userId, clock);
         if (amount.compareTo(limits.perTransaction()) > 0) {
             throw new LimitExceededException(
                     "You can transfer up to " + Rupees.format(limits.perTransaction()) + " at a time.");

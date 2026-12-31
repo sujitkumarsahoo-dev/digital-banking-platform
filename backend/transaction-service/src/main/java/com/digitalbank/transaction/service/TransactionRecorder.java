@@ -58,6 +58,8 @@ public class TransactionRecorder {
             return new StartedTransaction(earlier.get(), true);
         }
 
+        PendingRules.requireNonePending(repository, request.userId(), clock);
+
         BigDecimal today = repository.totalSince(request.userId(), request.type(), COUNTED, startOfToday());
         String problem = limitProblem(request.type(), request.amount(), today);
 
@@ -103,7 +105,7 @@ public class TransactionRecorder {
         return switch (type) {
             case DEPOSIT -> limitProblem(limits.deposit(), "deposit", "deposit", amount, today);
             case WITHDRAWAL -> limitProblem(limits.withdrawal(), "withdraw", "withdrawal", amount, today);
-            case TRANSFER -> throw new UnsupportedOperationException("Transfers are not built yet");
+            case TRANSFER -> throw new UnsupportedOperationException("TransferRecorder saves transfers");
         };
     }
 
@@ -135,6 +137,8 @@ public class TransactionRecorder {
         transaction.setFromAccount(request.fromAccount());
         transaction.setToAccount(request.toAccount());
         transaction.setAmount(request.amount());
+        transaction.setCustomerEmail(LoggedInCustomer.email());
+        transaction.setDeadline(PendingRules.deadline(now));
         transaction.setCreatedAt(now);
         transaction.setUpdatedAt(now);
         return transaction;

@@ -1,6 +1,8 @@
 package com.digitalbank.account.service;
 
 import com.digitalbank.account.dto.MoneyCommand;
+import com.digitalbank.account.dto.MovementLookup;
+import com.digitalbank.account.dto.MovementOutcome;
 import com.digitalbank.account.dto.MovementResult;
 import com.digitalbank.account.entity.Account;
 import com.digitalbank.account.entity.AccountStatus;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -37,8 +40,7 @@ public class MoneyService {
         checkRequest(command);
 
         // 1. Lock first. A second request with the same key waits here until the first one is finished.
-        List<Account> locked = accountRepository.findAllForUpdate(
-                Stream.of(command.fromAccount(), command.toAccount()).filter(Objects::nonNull).toList());
+        List<Account> locked = lock(command.fromAccount(), command.toAccount());
         Account from = findSender(command, locked);
         Account to = findReceiver(command, locked);
 
@@ -51,12 +53,17 @@ public class MoneyService {
             return MovementResult.from(earlier.get(), true);
         }
 
-        // 3. All rules are checked before any balance changes.
+        // 3. Did we wait too long for the lock? Then this request is cancelled for good.
+        if (command.deadline() != null && isOver(command.deadline())) {
+            throw MoneyMovementException.tooLate();
+        }
+
+        // 4. All rules are checked before any balance changes.
         checkCanSend(from, command.amount());
         checkCanReceive(to);
         checkPan(command);
 
-        // 4. Move the money and keep a record of it.
+        // 5. Move the money and keep a record of it.
         if (from != null) {
             from.setBalance(from.getBalance().subtract(command.amount()));
         }
@@ -66,7 +73,28 @@ public class MoneyService {
         return MovementResult.from(movementRepository.save(record(command, from, to)), false);
     }
 
+    /**
+     * Tells what happened to an earlier request. It takes the same lock as move(), so it never looks
+     * while that money is just moving. After NOT_MOVED, move() refuses the request, because its deadline is over.
+     */
+    @Transactional
+    public MovementOutcome outcome(MovementLookup lookup) {
+        lock(lookup.fromAccount(), lookup.toAccount());
+        return movementRepository.findByIdempotencyKey(lookup.idempotencyKey())
+                .map(MovementOutcome::moved)
+                .orElseGet(() -> MovementOutcome.notMoved(isOver(lookup.deadline())));
+    }
+
     // ---------- private helpers ----------
+
+    private List<Account> lock(String fromAccount, String toAccount) {
+        return accountRepository.findAllForUpdate(
+                Stream.of(fromAccount, toAccount).filter(Objects::nonNull).toList());
+    }
+
+    private boolean isOver(Instant deadline) {
+        return !Instant.now().isBefore(deadline);
+    }
 
     private void checkRequest(MoneyCommand command) {
         BigDecimal amount = command.amount();

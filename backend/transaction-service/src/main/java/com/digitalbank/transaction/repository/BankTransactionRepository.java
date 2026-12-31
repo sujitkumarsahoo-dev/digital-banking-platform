@@ -3,15 +3,18 @@ package com.digitalbank.transaction.repository;
 import com.digitalbank.transaction.entity.BankTransaction;
 import com.digitalbank.transaction.entity.TransactionStatus;
 import com.digitalbank.transaction.entity.TransactionType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface BankTransactionRepository extends JpaRepository<BankTransaction, Long> {
@@ -28,6 +31,16 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
               AND t.status = com.digitalbank.transaction.entity.TransactionStatus.SUCCESS
             """)
     Optional<BankTransaction> findReceived(@Param("reference") String reference, @Param("userId") Long userId);
+
+    /** The customer's open transaction, if there is one. */
+    Optional<BankTransaction> findFirstByUserIdAndStatusOrderByDeadlineDesc(Long userId, TransactionStatus status);
+
+    /** The oldest open ones, for the repair job. */
+    List<BankTransaction> findTop50ByStatusAndCreatedAtBeforeOrderByCreatedAt(TransactionStatus status, Instant before);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM BankTransaction t WHERE t.id = :id")
+    Optional<BankTransaction> findForUpdate(@Param("id") Long id);
 
     /**
      * Makes this customer's other requests wait until our database transaction ends.

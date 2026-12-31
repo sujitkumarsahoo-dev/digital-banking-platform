@@ -53,9 +53,17 @@ public record TransactionResponse(
                 case WITHDRAWAL -> " was withdrawn from your account.";
                 case TRANSFER -> " was sent to " + transaction.getReceiverName() + ".";
             };
-            case PENDING -> "Your " + transaction.getType().name().toLowerCase()
-                    + " is being processed. Please check again in a few minutes.";
+            case PENDING -> pendingMessage(transaction);
             case FAILED -> transaction.getFailureReason();
         };
+    }
+
+    /** After the deadline we are only waiting for account-service to tell us the result. */
+    private static String pendingMessage(BankTransaction transaction) {
+        String type = transaction.getType().name().toLowerCase();
+        boolean late = transaction.getDeadline() != null && Instant.now().isAfter(transaction.getDeadline());
+        return (late ? "We're still confirming your " + type + "." : "Your " + type + " is being processed.")
+                + " Please don't send it again. We'll email you the result. Reference: "
+                + transaction.getReference() + ".";
     }
 }
