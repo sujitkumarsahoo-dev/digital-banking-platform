@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -36,9 +37,18 @@ public class OtpService {
     @Value("${app.otp.register-window-minutes}")
     private long registerWindowMinutes;
 
-    /** Creates a new code, cancels older ones, stores only its hash, and returns the raw code to send. */
+    /** For login, sign-up and unlock, where the code isn't tied to anything else. */
     @Transactional
     public String issue(String destination, OtpChannel channel, OtpPurpose purpose) {
+        return issue(destination, channel, purpose, null);
+    }
+
+    /**
+     * Creates a new code, cancels older ones, stores only its hash, and returns the raw code to send.
+     * The context says what the code approves, so it can't be used for anything else.
+     */
+    @Transactional
+    public String issue(String destination, OtpChannel channel, OtpPurpose purpose, String context) {
         otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(destination, purpose)
                 .filter(last -> last.getCreatedAt().isAfter(LocalDateTime.now().minusSeconds(resendSeconds)))
                 .ifPresent(last -> { throw new OtpRateLimitException(); });
@@ -51,6 +61,7 @@ public class OtpService {
         otp.setDestination(destination);
         otp.setChannel(channel);
         otp.setPurpose(purpose);
+        otp.setContext(context);
         otp.setCodeHash(passwordEncoder.encode(code));
         otp.setExpiresAt(LocalDateTime.now().plusMinutes(expiryMinutes));
         otpCodeRepository.save(otp);
@@ -58,9 +69,14 @@ public class OtpService {
         return code;
     }
 
-    /** Checks the code. Success marks it used and verified; a wrong code counts an attempt; the last attempt kills it. */
     @Transactional(noRollbackFor = InvalidOtpException.class)
     public void verify(String destination, OtpPurpose purpose, String code) {
+        verify(destination, purpose, null, code);
+    }
+
+    /** Checks the code. Success marks it used and verified; a wrong code counts an attempt; the last attempt kills it. */
+    @Transactional(noRollbackFor = InvalidOtpException.class)
+    public void verify(String destination, OtpPurpose purpose, String context, String code) {
         OtpCode otp = otpCodeRepository.findFirstByDestinationAndPurposeOrderByCreatedAtDesc(destination, purpose)
                 .orElseThrow(InvalidOtpException::new);
 
@@ -68,7 +84,9 @@ public class OtpService {
             throw new InvalidOtpException();
         }
 
-        if (!passwordEncoder.matches(code, otp.getCodeHash())) {
+        // A right code for something else is as bad as a wrong code
+        boolean sameContext = Objects.equals(otp.getContext(), context);
+        if (!sameContext || !passwordEncoder.matches(code, otp.getCodeHash())) {
             otp.setAttempts(otp.getAttempts() + 1);
             if (otp.getAttempts() >= maxAttempts) {
                 otp.setUsed(true);   // too many tries: this code is dead (but NOT verified)

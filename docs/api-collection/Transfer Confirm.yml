@@ -1,0 +1,21 @@
+info:
+  name: Transfer Confirm
+  type: http
+  seq: 50
+
+http:
+  method: POST
+  url: http://localhost:8080/api/v1/transactions/transfer/confirm
+  body:
+    type: json
+    data: '{ "reference": "TXN20261230GMRE3LFHTT", "code": "107283" }'
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

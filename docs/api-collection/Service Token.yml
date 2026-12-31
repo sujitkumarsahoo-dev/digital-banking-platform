@@ -1,0 +1,34 @@
+info:
+  name: Service Token
+  type: http
+  seq: 36
+
+http:
+  method: POST
+  url: http://localhost:8081/oauth2/token
+  params:
+    - name: grant_type
+      value: client_credentials
+      type: query
+      disabled: true
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: client_credentials
+  auth:
+    type: basic
+    username: transaction-service
+    password: "{{txnClientSecret}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("serviceToken", res.body.access_token);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,7 +1,7 @@
 info:
   name: KYC Checker Decision
   type: http
-  seq: 27
+  seq: 26
 
 http:
   method: POST

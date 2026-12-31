@@ -29,6 +29,9 @@ public class OtpDeliveryService {
         OtpChannel channel = destination.contains("@") ? OtpChannel.EMAIL : OtpChannel.SMS;
         OtpPurpose purpose = request.purpose();
 
+        if (purpose.isApproval()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This code can't be requested here.");
+        }
         if (purpose == OtpPurpose.REGISTER) {
             if (channel != OtpChannel.SMS) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
