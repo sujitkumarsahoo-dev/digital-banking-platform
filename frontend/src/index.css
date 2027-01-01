@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
+
+/* Our colours. Each one becomes a Tailwind class, for example bg-brand or text-muted. */
+@theme {
+  --font-sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+
+  --color-forest: #0b3b2b; /* dark green: login page and customer menu */
+  --color-brand: #0f5a41; /* buttons and links */
+  --color-brand-dark: #08402d; /* buttons and links on hover */
+  --color-mint: #dcede4; /* light green boxes and staff menu */
+  --color-page: #f3f7f5; /* page background */
+  --color-ink: #12251d; /* main text */
+  --color-muted: #4c6158; /* small text */
+  --color-line: #dde7e2; /* thin lines */
+  --color-field: #a9bdb3; /* input borders */
+  --color-danger: #9a3412; /* errors and refused */
+  --color-wait: #6b4500; /* waiting text */
+  --color-wait-soft: #fbeecb; /* waiting background */
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid #7cc4a4;
+    outline-offset: 2px;
+  }
+}
