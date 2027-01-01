@@ -30,7 +30,11 @@ http:
 
       // { "idempotencyKey": "test-withdraw-2", "type": "WITHDRAWAL", "fromAccount": "500100000003", "amount": 3030.00 }
 
-      { "idempotencyKey": "test-pan-1", "type": "DEPOSIT", "toAccount": "500100000003", "amount": 100.00, "panRequired": true }
+      // { "idempotencyKey": "test-pan-1", "type": "DEPOSIT", "toAccount": "500100000003", "amount": 100.00, "panRequired": true }
+
+      // { "idempotencyKey": "test-late-1", "type": "WITHDRAWAL", "fromAccount": "500100000003", "amount": 100, "deadline": "2026-12-30T10:00:00Z" }
+
+      { "idempotencyKey": "test-late-2", "type": "WITHDRAWAL", "fromAccount": "500100000003", "amount": 100 }
   auth:
     type: bearer
     token: "{{serviceToken}}"

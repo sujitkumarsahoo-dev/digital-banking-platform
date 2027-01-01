@@ -8,7 +8,7 @@ http:
   url: http://localhost:8080/api/v1/transactions/withdraw
   headers:
     - name: Idempotency-Key
-      value: wd-016
+      value: wd-018
   body:
     type: json
     data: '{ "accountNumber": "500100000003", "amount": 100.00 }'
